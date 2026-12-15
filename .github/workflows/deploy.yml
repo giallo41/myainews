@@ -1,0 +1,66 @@
+name: Deploy to Cafe24 (FTP)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cafe24
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FTP_HOST: ${{ secrets.CAFE24_FTP_HOST }}
+      FTP_USER: ${{ secrets.CAFE24_FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+      FTP_PORT: ${{ secrets.CAFE24_FTP_PORT || '21' }}
+      REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR || 'www' }}
+      SITE_URL: ${{ vars.SITE_URL || 'http://mydimage.com' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          [ -z "$FTP_HOST" ] && missing="$missing CAFE24_FTP_HOST"
+          [ -z "$FTP_USER" ] && missing="$missing CAFE24_FTP_USER"
+          [ -z "$FTP_PASSWORD" ] && missing="$missing CAFE24_FTP_PASSWORD"
+          if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
+          case "$FTP_HOST" in *://*|*/*|*" "*) echo "::error::CAFE24_FTP_HOST must be a bare hostname (no scheme, slash or space)"; exit 1;; esac
+          echo "Runner IP: $(curl -s https://api.ipify.org)"
+
+      - name: Check network reachability
+        run: |
+          if ! timeout 15 bash -c "</dev/tcp/$FTP_HOST/$FTP_PORT"; then
+            echo "::error::Cannot reach FTP port $FTP_PORT from GitHub runner. Likely Cafe24 해외 IP 차단 or wrong host/port."
+            exit 1
+          fi
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload public/ to Cafe24
+        run: |
+          cat > ~/.lftprc <<'EOF'
+          set ftp:ssl-allow no
+          set ftp:passive-mode yes
+          set net:timeout 20
+          set net:max-retries 2
+          set net:reconnect-interval-base 5
+          EOF
+          lftp -u "$FTP_USER","$FTP_PASSWORD" -p "$FTP_PORT" "$FTP_HOST" <<EOF
+          cd "$REMOTE_DIR" || exit 1
+          mirror --reverse --verbose --only-newer --no-perms public/ ./
+          bye
+          EOF
+
+      - name: Smoke test
+        run: |
+          sleep 3
+          body=$(curl -fsSL --max-time 20 "$SITE_URL/") || { echo "::error::$SITE_URL did not respond"; exit 1; }
+          echo "$body" | grep -q "Hello World" || { echo "::error::Hello World not found at $SITE_URL"; exit 1; }
+          echo "OK: Hello World is live at $SITE_URL"
