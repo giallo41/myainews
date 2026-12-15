@@ -40,6 +40,20 @@ jobs:
             exit 1
           fi
 
+      - name: Write server config (api/config.php)
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          if [ -z "$APP_PASSWORD" ] || [ -z "$OPENAI_API_KEY" ] || [ -z "$INGEST_TOKEN" ]; then
+            echo "::warning::APP_PASSWORD / OPENAI_API_KEY / INGEST_TOKEN secret missing: api/config.php not written, the server keeps its current config."
+            exit 0
+          fi
+          php tools/write-config.php
+          php -l public/api/config.php
+
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
@@ -101,6 +115,11 @@ jobs:
       - name: Smoke test
         run: |
           sleep 3
-          body=$(curl -fsSL --max-time 20 "$SITE_URL/") || { echo "::error::$SITE_URL did not respond"; exit 1; }
-          echo "$body" | grep -q "Hello World" || { echo "::error::Hello World not found at $SITE_URL"; exit 1; }
-          echo "OK: Hello World is live at $SITE_URL"
+          page=$(curl -fsSL --max-time 20 "$SITE_URL/") || { echo "::error::$SITE_URL did not respond"; exit 1; }
+          echo "$page" | grep -q 'data-app="myainews"' || { echo "::error::App page not found at $SITE_URL"; exit 1; }
+          health=$(curl -fsSL --max-time 20 "$SITE_URL/api/health.php") || { echo "::error::$SITE_URL/api/health.php did not respond (PHP not running?)"; exit 1; }
+          echo "$health"
+          echo "$health" | grep -q '"ok":true' || { echo "::error::Unexpected health response"; exit 1; }
+          echo "$health" | grep -q '"dataWritable":true' || echo "::warning::data/ folder is not writable by PHP on the server"
+          echo "$health" | grep -q '"curl":true' || echo "::warning::PHP curl extension missing on the server"
+          echo "OK: app is live at $SITE_URL"

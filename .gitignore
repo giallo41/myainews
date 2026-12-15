@@ -2,3 +2,11 @@
 *.pem
 *.key
 .env
+
+# server config (written at deploy time from GitHub Secrets)
+public/api/config.php
+
+# runtime data on the server
+public/data/*
+!public/data/.htaccess
+!public/data/index.html
