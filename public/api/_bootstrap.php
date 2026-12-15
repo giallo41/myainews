@@ -72,6 +72,35 @@ function is_https(): bool
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 }
 
+function is_local_request(): bool
+{
+    $host = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+    return in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+}
+
+/**
+ * HTTPS only (local test servers excepted): GET requests are redirected, anything else is
+ * refused so passwords and tokens never travel over plain HTTP. HTTPS responses carry HSTS,
+ * so browsers switch to https:// by themselves after the first visit.
+ */
+function enforce_https(): void
+{
+    if (PHP_SAPI === 'cli' || is_local_request()) {
+        return;
+    }
+    if (is_https()) {
+        header('Strict-Transport-Security: max-age=31536000');
+        return;
+    }
+    $host = (string) preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $target = 'https://' . $host . ($_SERVER['REQUEST_URI'] ?? '/');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        header('Location: ' . $target, true, 301);
+        exit;
+    }
+    fail('HTTPS로 접속해 주세요: ' . $target, 403);
+}
+
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -107,3 +136,5 @@ function require_login(): void
     }
     session_write_close(); // don't hold the session lock during slow calls (arXiv, OpenAI)
 }
+
+enforce_https();

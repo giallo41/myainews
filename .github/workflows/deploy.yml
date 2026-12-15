@@ -18,7 +18,7 @@ jobs:
       FTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
       FTP_PORT: ${{ secrets.CAFE24_FTP_PORT || '21' }}
       REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR || '.' }}
-      SITE_URL: ${{ vars.SITE_URL || 'http://mydimage.com' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://mydimage.com' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -129,4 +129,16 @@ jobs:
           echo "$health" | grep -q '"ok":true' || { echo "::error::Unexpected health response"; exit 1; }
           echo "$health" | grep -q '"dataWritable":true' || echo "::warning::data/ folder is not writable by PHP on the server"
           echo "$health" | grep -q '"curl":true' || echo "::warning::PHP curl extension missing on the server"
+          case "$SITE_URL" in
+            https://*)
+              curl -sI --max-time 20 "$SITE_URL/api/health.php" | grep -qi '^strict-transport-security:' \
+                || { echo "::error::HSTS header missing on $SITE_URL/api/health.php"; exit 1; }
+              plain="http://${SITE_URL#https://}"
+              redirect=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$plain/api/health.php")
+              case "$redirect" in
+                "301 https://"*) echo "OK: $plain/api/health.php redirects to HTTPS" ;;
+                *) echo "::error::$plain/api/health.php did not redirect to HTTPS (got: $redirect)"; exit 1 ;;
+              esac
+              ;;
+          esac
           echo "OK: app is live at $SITE_URL"

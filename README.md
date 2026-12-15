@@ -37,6 +37,7 @@ tools/
 - **요약**: "요약하기"를 누를 때만 설정의 기본 요약 모델(ChatGPT 또는 Gemini) API를 호출합니다. 논문은 저자 소속 정보도 함께 보내 어느 기관 연구인지 요약에 포함됩니다. 결과는 저장되어 다음에는 바로 보이고, "다시 요약"으로 새로 만들 수 있습니다.
 - **설정**: 상단 "설정"에서 기본 요약 모델(ChatGPT 요약 / Gemini 요약), 서비스별 모델 이름(사용 가능한 모델 목록 불러오기 지원), 논문용·뉴스레터용 프롬프트를 바꿉니다. API 키가 없는 서비스는 "API 키 없음"으로 표시됩니다. 응답 JSON 형식 안내는 앱이 프롬프트 끝에 자동으로 붙입니다.
 - 개인 메일 내용이 들어가므로 앱 전체가 비밀번호로 보호됩니다.
+- **HTTPS 전용**: Cafe24가 발급한 Let's Encrypt 인증서(mydimage.com, www.mydimage.com)를 씁니다. http로 연 페이지는 브라우저가 https로 옮기고, API는 http GET을 https로 301 리디렉션하고 그 밖의 http 요청(로그인 등)은 거부합니다. https 응답에는 HSTS 헤더를 붙여 다음부터는 브라우저가 처음부터 https로 접속합니다.
 
 ## 설정
 
@@ -59,7 +60,7 @@ Settings → Secrets and variables → Actions:
 | `OPENAI_MODEL` | `gpt-4o-mini` (설정 페이지에서 ChatGPT 모델을 비워 두었을 때의 기본값) |
 | `GEMINI_MODEL` | `gemini-2.5-flash` (설정 페이지에서 Gemini 모델을 비워 두었을 때의 기본값) |
 | `FTP_REMOTE_DIR` | `.` (FTP 홈 = 웹 루트) |
-| `SITE_URL` | `http://mydimage.com` |
+| `SITE_URL` | `https://mydimage.com` |
 
 `APP_PASSWORD`·`INGEST_TOKEN` 중 하나라도 없으면 배포 시 `api/config.php`를 만들지 않고 서버에 있던 설정을 그대로 둡니다. `OPENAI_API_KEY`·`GEMINI_API_KEY`는 쓰려는 쪽만 있어도 됩니다 (둘 다 없으면 요약 불가).
 
@@ -78,4 +79,4 @@ Settings → Secrets and variables → Actions:
    - arXiv 저자 파서 테스트 (`tools/test-arxiv-parser.php`)
    - API 동작 테스트 (`tools/smoke-test.sh`: PHP 내장 서버로 로그인·수집·목록·상세·설정, ChatGPT·Gemini 요약 호출)
    - HTML 검사 (`html-validate`, 설정: `.htmlvalidate.json`), 워크플로 문법 검사 (`actionlint`)
-3. 검사 통과 + 리뷰 후 Merge → `main` 변경으로 Cafe24 자동 배포 (FTP 업로드 → 페이지·`api/health.php` 확인)
+3. 검사 통과 + 리뷰 후 Merge → `main` 변경으로 Cafe24 자동 배포 (FTP 업로드 → 페이지·`api/health.php`·HTTPS 리디렉션·HSTS 확인)
