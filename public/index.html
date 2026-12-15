@@ -61,15 +61,40 @@
           <button type="button" id="settings-back" class="text-btn">← 뉴스로 돌아가기</button>
         </div>
         <form id="settings-form" class="settings-form">
-          <div class="field">
-            <label for="model">GPT 모델</label>
-            <div class="row">
-              <input id="model" name="model" type="text" list="model-list" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
-              <button type="button" id="load-models" class="secondary-btn">사용 가능한 모델 불러오기</button>
+          <fieldset class="field providers">
+            <legend>기본 요약 모델</legend>
+            <p class="hint">"요약하기" 버튼은 여기서 고른 모델로 요약합니다.</p>
+
+            <div class="provider" id="provider-openai">
+              <div class="provider-head">
+                <input type="radio" id="provider-openai-radio" name="provider" value="openai">
+                <label for="provider-openai-radio">ChatGPT 요약 <span class="vendor">OpenAI</span></label>
+                <span class="key-status" id="key-openai"></span>
+              </div>
+              <div class="row">
+                <label class="visually-hidden" for="model-openai">ChatGPT 모델 이름</label>
+                <input id="model-openai" name="model-openai" type="text" list="models-openai" autocomplete="off" spellcheck="false">
+                <button type="button" class="secondary-btn" data-load-models="openai">모델 목록 불러오기</button>
+              </div>
+              <datalist id="models-openai"></datalist>
+              <p class="hint" id="hint-openai"></p>
             </div>
-            <datalist id="model-list"></datalist>
-            <p class="hint" id="model-hint"></p>
-          </div>
+
+            <div class="provider" id="provider-gemini">
+              <div class="provider-head">
+                <input type="radio" id="provider-gemini-radio" name="provider" value="gemini">
+                <label for="provider-gemini-radio">Gemini 요약 <span class="vendor">Google</span></label>
+                <span class="key-status" id="key-gemini"></span>
+              </div>
+              <div class="row">
+                <label class="visually-hidden" for="model-gemini">Gemini 모델 이름</label>
+                <input id="model-gemini" name="model-gemini" type="text" list="models-gemini" autocomplete="off" spellcheck="false">
+                <button type="button" class="secondary-btn" data-load-models="gemini">모델 목록 불러오기</button>
+              </div>
+              <datalist id="models-gemini"></datalist>
+              <p class="hint" id="hint-gemini"></p>
+            </div>
+          </fieldset>
 
           <div class="field">
             <div class="label-row">

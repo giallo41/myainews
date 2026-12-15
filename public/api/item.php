@@ -1,6 +1,6 @@
 <?php
 // GET ?id=&date=: one item for the detail panel.
-// Papers: abstract + authors with affiliations/emails (from the arXiv HTML page).
+// Papers: abstract + authors with affiliations (from the arXiv HTML page; emails are not shown).
 // Newsletters: start of the email text. Includes the cached summary, if any (never calls OpenAI).
 require __DIR__ . '/_bootstrap.php';
 require_login();
@@ -15,7 +15,7 @@ $result = item_public($item);
 $result['authors'] = $item['authors'] ?? [];
 if ($item['source'] === 'arxiv') {
     $result['abstract'] = latex_unescape((string) ($item['body'] ?? '')); // also fixes papers stored before the fetch did this
-    $result['details'] = arxiv_details($id);
+    $result['details'] = details_without_emails(arxiv_details($id));
     $result['pdfUrl'] = str_replace('/abs/', '/pdf/', (string) $item['url']);
 } else {
     $result['preview'] = text_cut((string) ($item['body'] ?? ''), 1500);

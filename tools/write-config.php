@@ -1,10 +1,13 @@
 <?php
 // Writes public/api/config.php from environment variables (used by the deploy workflow).
-// Usage: APP_PASSWORD=... OPENAI_API_KEY=... INGEST_TOKEN=... [OPENAI_MODEL=...] php tools/write-config.php
+// Usage: APP_PASSWORD=... INGEST_TOKEN=... OPENAI_API_KEY=... GEMINI_API_KEY=... [OPENAI_MODEL=...] [GEMINI_MODEL=...] php tools/write-config.php
+// At least one of OPENAI_API_KEY / GEMINI_API_KEY is needed for summaries.
 $config = [
     'app_password_hash' => password_hash((string) getenv('APP_PASSWORD'), PASSWORD_DEFAULT),
     'openai_api_key' => (string) getenv('OPENAI_API_KEY'),
     'openai_model' => getenv('OPENAI_MODEL') ?: 'gpt-4o-mini',
+    'gemini_api_key' => (string) getenv('GEMINI_API_KEY'),
+    'gemini_model' => getenv('GEMINI_MODEL') ?: 'gemini-2.5-flash',
     'ingest_token' => (string) getenv('INGEST_TOKEN'),
 ];
 $file = dirname(__DIR__) . '/public/api/config.php';

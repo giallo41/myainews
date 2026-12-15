@@ -73,6 +73,23 @@ foreach ($cases as $id => $expect) {
     }
 }
 
+// Display copy must not contain email addresses.
+foreach (array_keys($cases) as $id) {
+    $shown = details_without_emails(arxiv_parse_html((string) file_get_contents(__DIR__ . "/fixtures/arxiv/$id.html")));
+    $json = json_encode($shown, JSON_UNESCAPED_UNICODE);
+    if (isset($shown['emails']) || preg_match('/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}|\}@/', $json)) {
+        $fail($id, 'display details still contain emails: ' . $json);
+    }
+}
+$shown = details_without_emails(arxiv_parse_html((string) file_get_contents(__DIR__ . '/fixtures/arxiv/2612.20329v1.html')));
+if ($shown['authors'][0]['lines'] !== ['Department of Computer Science', 'New Jersey Institute of Technology', 'Newark, NJ, USA']) {
+    $fail('2612.20329v1', 'email-free lines wrong: ' . json_encode($shown['authors'][0]['lines']));
+}
+$shown = details_without_emails(arxiv_parse_html((string) file_get_contents(__DIR__ . '/fixtures/arxiv/2612.20135v1.html')));
+if (!in_array('Tian Li', $shown['authors'][0]['lines'], true) || !in_array('Chenghao Qiu', $shown['authors'][0]['lines'], true)) {
+    $fail('2612.20135v1', 'corresponding author name lost: ' . json_encode($shown['authors'][0]['lines'], JSON_UNESCAPED_UNICODE));
+}
+
 if ($failures) {
     echo "$failures failure(s)\n";
     exit(1);

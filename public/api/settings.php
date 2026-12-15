@@ -1,6 +1,6 @@
 <?php
-// GET: current summary settings and defaults. POST {model, prompts:{paper, newsletter}}: save.
-// Empty fields mean "use the default".
+// GET: summary settings, defaults and providers. POST {provider, models:{openai, gemini}, prompts:{paper, newsletter}}: save.
+// Empty model / prompt fields mean "use the default".
 require __DIR__ . '/_bootstrap.php';
 require_login();
 
@@ -11,8 +11,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
+$providers = [];
+$configured = llm_configured();
+foreach (LLM_PROVIDERS as $id => $info) {
+    $providers[$id] = ['label' => $info['label'], 'vendor' => $info['vendor'], 'configured' => $configured[$id]];
+}
+
 json_out([
     'settings' => settings_get(),
     'defaults' => settings_defaults(),
+    'providers' => $providers,
     'outputFormat' => SUMMARY_OUTPUT_FORMAT,
 ]);

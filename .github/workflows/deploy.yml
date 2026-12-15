@@ -43,14 +43,21 @@ jobs:
       - name: Write server config (api/config.php)
         env:
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: |
-          if [ -z "$APP_PASSWORD" ] || [ -z "$OPENAI_API_KEY" ] || [ -z "$INGEST_TOKEN" ]; then
-            echo "::warning::APP_PASSWORD / OPENAI_API_KEY / INGEST_TOKEN secret missing: api/config.php not written, the server keeps its current config."
+          if [ -z "$APP_PASSWORD" ] || [ -z "$INGEST_TOKEN" ]; then
+            echo "::warning::APP_PASSWORD / INGEST_TOKEN secret missing: api/config.php not written, the server keeps its current config."
             exit 0
           fi
+          if [ -z "$OPENAI_API_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::Neither OPENAI_API_KEY nor GEMINI_API_KEY is set: summaries will not work."
+          fi
+          [ -n "$GEMINI_API_KEY" ] || echo "::notice::GEMINI_API_KEY not set: Gemini summaries are unavailable."
+          [ -n "$OPENAI_API_KEY" ] || echo "::notice::OPENAI_API_KEY not set: ChatGPT summaries are unavailable."
           php tools/write-config.php
           php -l public/api/config.php
 

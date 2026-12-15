@@ -22,6 +22,7 @@ json_out([
     'configured' => [
         'password' => (bool) cfg('app_password_hash'),
         'openai' => (bool) cfg('openai_api_key'),
+        'gemini' => (bool) cfg('gemini_api_key'),
         'ingest' => (bool) cfg('ingest_token'),
     ],
 ]);
