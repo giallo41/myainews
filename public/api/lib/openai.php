@@ -12,40 +12,37 @@ function text_cut(string $text, int $max): string
     return strlen($text) > $max ? substr($text, 0, $max) . ' …' : $text;
 }
 
-/**
- * Korean summary of one item via the OpenAI Chat Completions API.
- * @return array{summary:string,keyPoints:list<string>,implications:list<string>,keywords:list<string>,model:string}
- */
-function openai_summarize(array $item): array
+function openai_key(): string
 {
-    $apiKey = cfg('openai_api_key');
-    if (!$apiKey) {
+    $key = (string) cfg('openai_api_key', '');
+    if ($key === '') {
         throw new RuntimeException('OpenAI API 키가 서버에 설정되지 않았습니다.');
     }
-    $model = (string) cfg('openai_model', OPENAI_DEFAULT_MODEL);
+    return $key;
+}
 
+/**
+ * Korean summary of one item with the model and prompt from the settings page.
+ * $authorInfo: affiliation lines for papers (from the arXiv HTML page), may be empty.
+ * @return array{summary:string,keyPoints:list<string>,implications:list<string>,keywords:list<string>,model:string}
+ */
+function openai_summarize(array $item, string $authorInfo = ''): array
+{
+    $settings = settings_get();
     $isPaper = ($item['source'] ?? '') === 'arxiv';
-    $kind = $isPaper ? 'AI 논문 초록' : 'AI 뉴스레터 이메일';
-    $system = implode("\n", [
-        '당신은 AI 분야 리서치 애널리스트입니다. 주어진 ' . $kind . '을 읽고 한국어로 정리합니다.',
-        '반드시 아래 키를 가진 JSON 객체 하나만 출력하세요.',
-        '- "summary": 핵심 내용을 3~5문장으로 요약한 문자열',
-        '- "keyPoints": 핵심 포인트 3~5개 (문자열 배열)',
-        '- "implications": 업계·연구·실무에 주는 시사점(Implication) 2~4개 (문자열 배열)',
-        '- "keywords": 핵심 키워드 3~6개 (문자열 배열, 기술 용어는 영어 원어 유지 가능)',
-        $isPaper
-            ? '논문의 문제 정의, 제안 방법, 결과가 드러나게 요약하세요.'
-            : '뉴스레터에 여러 소식이 있으면 summary에 전체 흐름을, keyPoints에 주요 소식을 하나씩 담으세요.',
-        '본문에 없는 내용은 지어내지 마세요.',
-    ]);
+    $system = ($isPaper ? $settings['prompts']['paper'] : $settings['prompts']['newsletter'])
+        . "\n\n" . SUMMARY_OUTPUT_FORMAT;
+
     $user = "제목: {$item['title']}\n출처: " . ($item['sourceName'] ?? '') . "\n";
-    if (!empty($item['authors'])) {
-        $user .= '저자: ' . implode(', ', array_slice($item['authors'], 0, 10)) . "\n";
+    if ($authorInfo !== '') {
+        $user .= "\n저자 및 소속:\n" . text_cut($authorInfo, 3000) . "\n";
+    } elseif (!empty($item['authors'])) {
+        $user .= '저자: ' . implode(', ', array_slice($item['authors'], 0, 15)) . "\n";
     }
-    $user .= "\n본문:\n" . text_cut((string) ($item['body'] ?? ''), OPENAI_MAX_INPUT_CHARS);
+    $user .= "\n" . ($isPaper ? '초록' : '본문') . ":\n" . text_cut((string) ($item['body'] ?? ''), OPENAI_MAX_INPUT_CHARS);
 
     $payload = json_encode([
-        'model' => $model,
+        'model' => $settings['model'],
         'messages' => [
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $user],
@@ -55,18 +52,18 @@ function openai_summarize(array $item): array
 
     [$status, $body] = http_request('POST', 'https://api.openai.com/v1/chat/completions', [
         'Content-Type: application/json',
-        'Authorization: Bearer ' . $apiKey,
+        'Authorization: Bearer ' . openai_key(),
     ], $payload, 90);
 
     $response = json_decode($body, true);
     if ($status !== 200) {
         $message = $response['error']['message'] ?? "HTTP $status";
-        throw new RuntimeException("OpenAI API 오류: $message");
+        throw new RuntimeException("OpenAI API 오류 ({$settings['model']}): $message");
     }
     $content = $response['choices'][0]['message']['content'] ?? '';
     $parsed = json_decode((string) $content, true);
     if (!is_array($parsed)) {
-        throw new RuntimeException('OpenAI 응답을 해석하지 못했습니다.');
+        throw new RuntimeException('OpenAI 응답을 해석하지 못했습니다. 설정의 프롬프트가 JSON 출력을 막고 있지 않은지 확인해 주세요.');
     }
 
     $list = function ($value): array {
@@ -77,6 +74,46 @@ function openai_summarize(array $item): array
         'keyPoints' => $list($parsed['keyPoints'] ?? []),
         'implications' => $list($parsed['implications'] ?? []),
         'keywords' => $list($parsed['keywords'] ?? []),
-        'model' => (string) ($response['model'] ?? $model),
+        'model' => (string) ($response['model'] ?? $settings['model']),
     ];
+}
+
+/** Chat model ids available to this API key (cached for a day). */
+function openai_models(bool $refresh = false): array
+{
+    $cached = store_read('models', []);
+    if (!$refresh && !empty($cached['ids']) && (time() - (int) ($cached['fetchedAt'] ?? 0)) < 86400) {
+        return $cached['ids'];
+    }
+    [$status, $body] = http_request('GET', 'https://api.openai.com/v1/models', [
+        'Authorization: Bearer ' . openai_key(),
+    ], null, 30);
+    $response = json_decode($body, true);
+    if ($status !== 200) {
+        throw new RuntimeException('OpenAI 모델 목록 오류: ' . ($response['error']['message'] ?? "HTTP $status"));
+    }
+    $ids = [];
+    foreach ($response['data'] ?? [] as $model) {
+        $id = (string) ($model['id'] ?? '');
+        // Chat-capable families only; skip audio, image, embedding, moderation, realtime, tts.
+        if (preg_match('/^(gpt-|o\d|chatgpt-)/', $id) && !preg_match('/(audio|realtime|tts|transcribe|image|embedding|moderation|search|instruct)/', $id)) {
+            $ids[] = $id;
+        }
+    }
+    sort($ids);
+    store_write('models', ['ids' => $ids, 'fetchedAt' => time()]);
+    return $ids;
+}
+
+/** Author lines for the summary prompt, from parsed arXiv details. */
+function author_info_text(array $details): string
+{
+    if (empty($details['found'])) {
+        return '';
+    }
+    $lines = [];
+    foreach ($details['authors'] as $author) {
+        $lines[] = $author['name'] . ($author['lines'] ? ' — ' . implode('; ', $author['lines']) : '');
+    }
+    return implode("\n", array_merge($lines, $details['notes'] ?? []));
 }

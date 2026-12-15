@@ -39,12 +39,12 @@ function arxiv_fetch(int $max = 200): array
             'id' => "arxiv:$baseId",
             'source' => 'arxiv',
             'sourceName' => 'arXiv cs.AI',
-            'title' => squash_space((string) $entry->title),
+            'title' => latex_unescape(squash_space((string) $entry->title)),
             'url' => "https://arxiv.org/abs/$baseId",
             'date' => kst_date($published),
             'publishedAt' => $published,
             'authors' => $authors,
-            'body' => squash_space((string) $entry->summary),
+            'body' => latex_unescape(squash_space((string) $entry->summary)),
         ];
     }
     return $items;
@@ -53,6 +53,12 @@ function arxiv_fetch(int $max = 200): array
 function squash_space(string $text): string
 {
     return trim((string) preg_replace('/\s+/u', ' ', $text));
+}
+
+/** arXiv abstracts keep some LaTeX escapes ("29.8\%", "\&"); show them as plain text. */
+function latex_unescape(string $text): string
+{
+    return strtr($text, ['\\%' => '%', '\\&' => '&', '\\$' => '$', '\\#' => '#', '\\_' => '_']);
 }
 
 /** Fetch new papers if the cache is stale. Never throws: errors are recorded in meta. */

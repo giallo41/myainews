@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="light dark">
     <title>AI News</title>
     <link rel="stylesheet" href="assets/style.css">
     <script src="assets/app.js" defer></script>
@@ -12,6 +13,7 @@
     <header class="topbar">
       <h1 class="brand">AI News</h1>
       <p class="status" id="status">불러오는 중…</p>
+      <button type="button" id="settings-btn" class="text-btn" hidden>설정</button>
       <button type="button" id="logout-btn" class="text-btn" hidden>로그아웃</button>
     </header>
 
@@ -52,6 +54,49 @@
             <div id="detail-body" class="detail-body"></div>
           </aside>
         </div>
+      </section>
+      <section id="settings-view" class="settings" aria-label="요약 설정" hidden>
+        <div class="settings-head">
+          <h2>요약 설정</h2>
+          <button type="button" id="settings-back" class="text-btn">← 뉴스로 돌아가기</button>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <div class="field">
+            <label for="model">GPT 모델</label>
+            <div class="row">
+              <input id="model" name="model" type="text" list="model-list" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
+              <button type="button" id="load-models" class="secondary-btn">사용 가능한 모델 불러오기</button>
+            </div>
+            <datalist id="model-list"></datalist>
+            <p class="hint" id="model-hint"></p>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="prompt-paper">논문 요약 프롬프트</label>
+              <button type="button" class="text-btn" data-reset="paper">기본값으로 되돌리기</button>
+            </div>
+            <textarea id="prompt-paper" name="prompt-paper" rows="9" spellcheck="false"></textarea>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="prompt-newsletter">뉴스레터 요약 프롬프트</label>
+              <button type="button" class="text-btn" data-reset="newsletter">기본값으로 되돌리기</button>
+            </div>
+            <textarea id="prompt-newsletter" name="prompt-newsletter" rows="8" spellcheck="false"></textarea>
+          </div>
+
+          <details class="field">
+            <summary>고정 출력 형식 (프롬프트 끝에 자동으로 붙습니다)</summary>
+            <pre id="output-format" class="output-format"></pre>
+          </details>
+
+          <div class="actions">
+            <button type="submit" class="primary-btn">저장</button>
+            <p id="settings-msg" class="hint" role="status"></p>
+          </div>
+        </form>
       </section>
     </main>
   </body>
