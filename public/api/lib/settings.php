@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 /*
- * Summary settings edited on the settings page: GPT model and the instruction prompts.
+ * Summary settings edited on the settings page: default provider (ChatGPT or Gemini),
+ * the model for each provider, and the instruction prompts.
  * Stored in data/settings.php. Empty values fall back to the defaults below.
  * The JSON output format is fixed (SUMMARY_OUTPUT_FORMAT) because the app parses it.
  */
@@ -37,7 +38,11 @@ const SETTINGS_PROMPT_MAX = 8000;
 function settings_defaults(): array
 {
     return [
-        'model' => (string) cfg('openai_model', OPENAI_DEFAULT_MODEL),
+        'provider' => 'openai',
+        'models' => [
+            'openai' => (string) cfg('openai_model', OPENAI_DEFAULT_MODEL),
+            'gemini' => (string) cfg('gemini_model', GEMINI_DEFAULT_MODEL),
+        ],
         'prompts' => [
             'paper' => DEFAULT_PROMPT_PAPER,
             'newsletter' => DEFAULT_PROMPT_NEWSLETTER,
@@ -50,14 +55,24 @@ function settings_get(): array
 {
     $saved = store_read('settings', []);
     $defaults = settings_defaults();
+    // Settings saved before Gemini support had a single "model" (OpenAI).
+    if (!isset($saved['models']) && isset($saved['model'])) {
+        $saved['models'] = ['openai' => $saved['model']];
+    }
+    $models = [];
+    foreach ($defaults['models'] as $provider => $default) {
+        $value = trim((string) ($saved['models'][$provider] ?? ''));
+        $models[$provider] = $value !== '' ? $value : $default;
+    }
     $prompts = [];
     foreach ($defaults['prompts'] as $key => $default) {
         $value = trim((string) ($saved['prompts'][$key] ?? ''));
         $prompts[$key] = $value !== '' ? $value : $default;
     }
-    $model = trim((string) ($saved['model'] ?? ''));
+    $provider = (string) ($saved['provider'] ?? '');
     return [
-        'model' => $model !== '' ? $model : $defaults['model'],
+        'provider' => isset(LLM_PROVIDERS[$provider]) ? $provider : $defaults['provider'],
+        'models' => $models,
         'prompts' => $prompts,
         'updatedAt' => $saved['updatedAt'] ?? null,
     ];
@@ -66,21 +81,31 @@ function settings_get(): array
 /** Validates and saves. Returns an error message, or null on success. */
 function settings_save(array $input): ?string
 {
-    $model = trim((string) ($input['model'] ?? ''));
-    if ($model !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model)) {
-        return '모델 이름에는 영문, 숫자, . _ : / - 만 쓸 수 있습니다.';
+    $defaults = settings_defaults();
+    $provider = (string) ($input['provider'] ?? $defaults['provider']);
+    if (!isset(LLM_PROVIDERS[$provider])) {
+        return '요약 모델은 ChatGPT 또는 Gemini 중에서 골라 주세요.';
+    }
+    $models = [];
+    foreach ($defaults['models'] as $key => $default) {
+        $model = trim((string) ($input['models'][$key] ?? ''));
+        if ($model !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model)) {
+            return '모델 이름에는 영문, 숫자, . _ : / - 만 쓸 수 있습니다.';
+        }
+        // Saving the default verbatim stores "use default", so later default updates apply.
+        $models[$key] = $model === $default ? '' : $model;
     }
     $prompts = [];
-    foreach (['paper', 'newsletter'] as $key) {
+    foreach ($defaults['prompts'] as $key => $default) {
         $value = trim((string) ($input['prompts'][$key] ?? ''));
         if (mb_strlen($value) > SETTINGS_PROMPT_MAX) {
             return '프롬프트는 ' . SETTINGS_PROMPT_MAX . '자 이하로 입력해 주세요.';
         }
-        // Saving the default text verbatim stores "use default", so later default updates apply.
-        $prompts[$key] = $value === settings_defaults()['prompts'][$key] ? '' : $value;
+        $prompts[$key] = $value === $default ? '' : $value;
     }
     store_write('settings', [
-        'model' => $model === settings_defaults()['model'] ? '' : $model,
+        'provider' => $provider,
+        'models' => $models,
         'prompts' => $prompts,
         'updatedAt' => time(),
     ]);

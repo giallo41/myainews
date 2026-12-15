@@ -9,7 +9,7 @@
     filter: 'all',
     query: '',
     selectedId: null,
-    settings: null,   // {settings, defaults, outputFormat} from api/settings.php
+    settings: null,   // {settings, defaults, providers, outputFormat} from api/settings.php
     loaded: false,
   };
 
@@ -36,10 +36,6 @@
     settingsView: $('settings-view'),
     settingsBack: $('settings-back'),
     settingsForm: $('settings-form'),
-    model: $('model'),
-    modelList: $('model-list'),
-    modelHint: $('model-hint'),
-    loadModels: $('load-models'),
     promptPaper: $('prompt-paper'),
     promptNewsletter: $('prompt-newsletter'),
     outputFormat: $('output-format'),
@@ -49,7 +45,8 @@
   const SOURCE_LABEL = { email: '뉴스레터', arxiv: 'arXiv' };
   const FILTER_LABEL = { all: '전체', email: '뉴스레터', arxiv: 'arXiv 논문' };
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+  const PROVIDERS = ['openai', 'gemini'];
+  const PROVIDER_LABEL = { openai: 'ChatGPT', gemini: 'Gemini' };
 
   // ---------- API ----------
 
@@ -89,20 +86,6 @@
     return node;
   }
 
-  /** Text with email addresses turned into mailto links (no HTML parsing). */
-  function linkifyEmails(text) {
-    const parts = [];
-    let last = 0;
-    text.replace(EMAIL_RE, (match, offset) => {
-      if (offset > last) parts.push(document.createTextNode(text.slice(last, offset)));
-      parts.push(h('a', { href: 'mailto:' + match, text: match }));
-      last = offset + match.length;
-      return match;
-    });
-    if (last < text.length) parts.push(document.createTextNode(text.slice(last)));
-    return parts;
-  }
-
   function formatDate(iso, withWeekday) {
     const [y, m, d] = iso.split('-').map(Number);
     const weekday = WEEKDAYS[new Date(y, m - 1, d).getDay()];
@@ -118,8 +101,17 @@
     return Math.round(minutes / 1440) + '일 전';
   }
 
-  function currentModel() {
-    return state.settings ? state.settings.settings.model : '';
+  /** "Gemini · gemini-2.5-flash" for the default provider on the settings page. */
+  function defaultModelLabel() {
+    if (!state.settings) return '';
+    const { provider, models } = state.settings.settings;
+    return PROVIDER_LABEL[provider] + ' · ' + models[provider];
+  }
+
+  function defaultProviderMissingKey() {
+    if (!state.settings) return false;
+    const provider = state.settings.settings.provider;
+    return !state.settings.providers[provider].configured;
   }
 
   // ---------- views / routing ----------
@@ -269,21 +261,17 @@
     if (d.found) {
       nodes.push(h('ul', { class: 'authors' }, d.authors.map((a) => h('li', {}, [
         h('div', { class: 'author-name', text: a.name }),
-        ...a.lines.map((line) => h('div', { class: 'author-line' }, linkifyEmails(line))),
+        ...a.lines.map((line) => h('div', { class: 'author-line', text: line })),
       ]))));
       if (d.notes && d.notes.length) {
         nodes.push(h('h3', { text: '소속 정보' }));
-        nodes.push(h('ul', { class: 'authors' }, d.notes.map((n) => h('li', { class: 'author-line' }, linkifyEmails(n)))));
-      }
-      if (d.emails && d.emails.length) {
-        nodes.push(h('h3', { text: '이메일' }));
-        nodes.push(h('ul', { class: 'emails' }, d.emails.map((e) => h('li', {}, [h('a', { href: 'mailto:' + e, text: e })]))));
+        nodes.push(h('ul', { class: 'authors' }, d.notes.map((n) => h('li', { class: 'author-line', text: n }))));
       }
     } else {
       if (detail.authors.length) {
         nodes.push(h('ul', { class: 'authors' }, detail.authors.map((name) => h('li', {}, [h('div', { class: 'author-name', text: name })]))));
       }
-      nodes.push(h('p', { class: 'notice', text: (d.reason || '저자 소속 정보를 가져오지 못했습니다.') + ' 소속·이메일은 PDF에서 확인해 주세요.' }));
+      nodes.push(h('p', { class: 'notice', text: (d.reason || '저자 소속 정보를 가져오지 못했습니다.') + ' 소속은 PDF에서 확인해 주세요.' }));
     }
     return nodes;
   }
@@ -300,16 +288,20 @@
       ...section('시사점 (Implication)', summary.implications),
       ...section('키워드', summary.keywords, 'keywords'),
       h('div', { class: 'summary-foot' }, [
-        h('span', { text: [summary.model, created].filter(Boolean).join(' · ') }),
+        h('span', { text: [PROVIDER_LABEL[summary.provider || 'openai'], summary.model, created].filter(Boolean).join(' · ') }),
         h('button', { type: 'button', class: 'secondary-btn', text: '다시 요약', onclick: () => summarize(item) }),
       ]),
     ]);
   }
 
   function summaryCta(item, message, isError) {
-    const model = currentModel();
+    const label = defaultModelLabel();
+    let text = message || `기본 요약 모델${label ? ' (' + label + ')' : ''}로 한글 요약을 만듭니다.`;
+    if (!message && defaultProviderMissingKey()) {
+      text += ' 이 모델의 API 키가 서버에 없어 요약이 실패합니다. 설정에서 다른 모델을 골라 주세요.';
+    }
     return h('div', { class: 'summary-cta', id: 'summary-area' }, [
-      h('p', { class: isError ? 'error' : null, text: message || `설정한 프롬프트와 모델${model ? ' (' + model + ')' : ''}로 한글 요약을 만듭니다.` }),
+      h('p', { class: isError ? 'error' : null, text }),
       h('button', { type: 'button', class: 'primary-btn', text: isError ? '다시 시도' : '요약하기', onclick: () => summarize(item) }),
     ]);
   }
@@ -321,7 +313,7 @@
 
   async function summarize(item) {
     replaceSummaryArea(h('div', { class: 'summary-cta', id: 'summary-area' }, [
-      h('p', { class: 'loading', text: `${currentModel() || 'ChatGPT'}로 한글 요약을 만드는 중` }),
+      h('p', { class: 'loading', text: `${defaultModelLabel() || '기본 모델'}로 한글 요약을 만드는 중` }),
     ]));
     try {
       const summary = await api('summarize.php', { method: 'POST', body: { id: item.id, date: item.date } });
@@ -394,12 +386,28 @@
 
   // ---------- settings page ----------
 
+  function providerInput(provider) { return $('provider-' + provider + '-radio'); }
+  function modelInput(provider) { return $('model-' + provider); }
+
+  function markSelectedProvider() {
+    PROVIDERS.forEach((p) => $('provider-' + p).classList.toggle('selected', providerInput(p).checked));
+  }
+
   function fillSettingsForm(data) {
-    el.model.value = data.settings.model;
+    PROVIDERS.forEach((p) => {
+      providerInput(p).checked = data.settings.provider === p;
+      modelInput(p).value = data.settings.models[p];
+      modelInput(p).placeholder = data.defaults.models[p];
+      $('hint-' + p).textContent = '기본 모델: ' + data.defaults.models[p] + ' · 비워 두면 기본 모델을 사용합니다.';
+      const status = $('key-' + p);
+      const ok = data.providers[p].configured;
+      status.textContent = ok ? 'API 키 설정됨' : 'API 키 없음';
+      status.className = 'key-status ' + (ok ? 'ok' : 'missing');
+    });
+    markSelectedProvider();
     el.promptPaper.value = data.settings.prompts.paper;
     el.promptNewsletter.value = data.settings.prompts.newsletter;
     el.outputFormat.textContent = data.outputFormat;
-    el.modelHint.textContent = '기본 모델: ' + data.defaults.model + ' · 비워 두면 기본 모델을 사용합니다.';
   }
 
   async function openSettings() {
@@ -422,7 +430,8 @@
       state.settings = await api('settings.php', {
         method: 'POST',
         body: {
-          model: el.model.value.trim(),
+          provider: PROVIDERS.find((p) => providerInput(p).checked) || 'openai',
+          models: { openai: modelInput('openai').value.trim(), gemini: modelInput('gemini').value.trim() },
           prompts: { paper: el.promptPaper.value, newsletter: el.promptNewsletter.value },
         },
       });
@@ -443,18 +452,26 @@
     el.settingsMsg.textContent = '기본값을 채웠습니다. 저장을 눌러야 적용됩니다.';
   });
 
-  el.loadModels.addEventListener('click', async () => {
-    el.loadModels.disabled = true;
-    el.modelHint.textContent = 'OpenAI에서 모델 목록을 불러오는 중…';
+  el.settingsForm.addEventListener('change', (event) => {
+    if (event.target.name === 'provider') markSelectedProvider();
+  });
+
+  el.settingsForm.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-load-models]');
+    if (!button) return;
+    const provider = button.dataset.loadModels;
+    const hint = $('hint-' + provider);
+    button.disabled = true;
+    hint.textContent = PROVIDER_LABEL[provider] + ' 모델 목록을 불러오는 중…';
     try {
-      const data = await api('models.php?refresh=1');
-      el.modelList.replaceChildren(...data.models.map((id) => h('option', { value: id })));
-      el.modelHint.textContent = `사용 가능한 모델 ${data.models.length}개를 불러왔습니다. 입력란을 눌러 고르세요.`;
-      el.model.focus();
+      const data = await api('models.php?provider=' + provider + '&refresh=1');
+      $('models-' + provider).replaceChildren(...data.models.map((id) => h('option', { value: id })));
+      hint.textContent = `사용 가능한 모델 ${data.models.length}개를 불러왔습니다. 입력란을 눌러 고르세요.`;
+      modelInput(provider).focus();
     } catch (err) {
-      el.modelHint.textContent = err.message;
+      hint.textContent = err.message;
     } finally {
-      el.loadModels.disabled = false;
+      button.disabled = false;
     }
   });
 

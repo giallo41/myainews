@@ -212,3 +212,32 @@ function collect_emails(string $text, array &$emails): void
         }
     }
 }
+
+/**
+ * Details for display: email addresses removed from every line, lines that held only
+ * emails dropped, and no separate email list.
+ */
+function details_without_emails(array $details): array
+{
+    $strip = function (array $lines): array {
+        $out = [];
+        foreach ($lines as $line) {
+            $line = (string) preg_replace('/\{[^{}]*\}\s*@\s*[A-Za-z0-9.-]+/', '', $line);
+            $line = (string) preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/', '', $line);
+            $line = (string) preg_replace('/\(\s*\)|\s*(email|e-mail)\s*:?\s*$/i', '', $line);
+            $line = trim((string) preg_replace('/\s+/u', ' ', $line), " \t,;:|/");
+            // Leftovers where an email was cut out: "Tian Li and", "Chenghao Qiu ."
+            $line = trim((string) preg_replace('/(\s+(and|or|&))+$|\s+[.,;]+$/i', '', $line));
+            if ($line !== '' && !preg_match('/^(and|or|&)$/i', $line)) {
+                $out[] = $line;
+            }
+        }
+        return array_values(array_unique($out));
+    };
+    foreach ($details['authors'] ?? [] as $i => $author) {
+        $details['authors'][$i]['lines'] = $strip($author['lines']);
+    }
+    $details['notes'] = $strip($details['notes'] ?? []);
+    unset($details['emails']);
+    return $details;
+}
