@@ -1,0 +1,7 @@
+# Data files are guarded by a PHP exit line anyway; this blocks direct access where Apache honours it.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>

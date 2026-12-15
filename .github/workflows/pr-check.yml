@@ -27,6 +27,19 @@ jobs:
           fi
           echo "No secrets found"
 
+      - name: PHP syntax
+        run: |
+          php -v | head -1
+          find public tools -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: API smoke test (PHP built-in server)
+        run: bash tools/smoke-test.sh
+
+      - name: JavaScript syntax
+        run: |
+          find public -name '*.js' -print0 | xargs -0 -n1 node --check
+          echo "JavaScript OK"
+
       - name: Validate HTML
         run: npx --yes html-validate@9 "public/**/*.html"
 

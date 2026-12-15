@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Runs the API on PHP's built-in server with a throwaway config and exercises each endpoint.
+# Used by the PR Check workflow. Needs php and curl.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PORT=8089
+BASE="http://127.0.0.1:$PORT"
+JAR=$(mktemp)
+LOG=$(mktemp)
+DAY=2026-12-15
+
+if [ -f public/api/config.php ]; then
+  echo "public/api/config.php already exists; refusing to overwrite it" >&2
+  exit 1
+fi
+APP_PASSWORD=test-pass OPENAI_API_KEY=sk-invalid-test-key INGEST_TOKEN=test-token php tools/write-config.php
+
+php -S "127.0.0.1:$PORT" -t public > "$LOG" 2>&1 &
+SERVER=$!
+cleanup() {
+  kill "$SERVER" 2>/dev/null || true
+  rm -f public/api/config.php "$JAR"
+  find public/data -mindepth 1 ! -name .htaccess ! -name index.html -exec rm -rf {} + 2>/dev/null || true
+}
+trap cleanup EXIT
+
+for _ in $(seq 1 40); do
+  curl -s "$BASE/api/health.php" > /dev/null && break
+  sleep 0.25
+done
+
+failures=0
+check() {
+  local name=$1 expect=$2
+  shift 2
+  local out
+  out=$(curl -s --max-time 120 "$@" || true)
+  if printf '%s' "$out" | grep -qF -- "$expect"; then
+    echo "PASS  $name"
+  else
+    echo "FAIL  $name: expected '$expect', got: ${out:0:400}"
+    echo "::error::Smoke test failed: $name"
+    failures=$((failures + 1))
+  fi
+}
+JSON=(-H 'Content-Type: application/json')
+
+check "health" '"dataWritable":true' "$BASE/api/health.php"
+check "logged out" '"loggedIn":false' -c "$JAR" -b "$JAR" "$BASE/api/session.php"
+check "news needs login" '로그인이 필요' -b "$JAR" "$BASE/api/news.php"
+check "wrong password" '올바르지' -c "$JAR" -b "$JAR" "${JSON[@]}" -d '{"password":"nope"}' "$BASE/api/login.php"
+check "login" '"loggedIn":true' -c "$JAR" -b "$JAR" "${JSON[@]}" -d '{"password":"test-pass"}' "$BASE/api/login.php"
+check "logged in" '"loggedIn":true' -c "$JAR" -b "$JAR" "$BASE/api/session.php"
+check "ingest bad token" 'Unauthorized' -H 'X-Ingest-Token: wrong' "${JSON[@]}" -d '{"messages":[]}' "$BASE/api/ingest.php"
+check "ingest email" '"added":1' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
+  -d '{"messages":[{"id":"abc123","subject":"TLDR AI 2026-12-15","from":"TLDR AI <dan@tldrnewsletter.com>","date":"2026-12-15T01:00:00Z","body":"OpenAI released a new model.","link":"https://mail.google.com/mail/u/0/#all/abc123"}]}' \
+  "$BASE/api/ingest.php"
+check "ingest is idempotent" '"added":0' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
+  -d '{"messages":[{"id":"abc123","subject":"TLDR AI 2026-12-15","from":"TLDR AI <dan@tldrnewsletter.com>","date":"2026-12-15T01:00:00Z","body":"x"}]}' \
+  "$BASE/api/ingest.php"
+check "news lists email" '"sourceName":"TLDR AI"' -b "$JAR" "$BASE/api/news.php?date=$DAY"
+check "data file is not served" '404' -o /dev/null -w '%{http_code}' "$BASE/data/items/$DAY.php"
+check "config prints nothing" 'size=0' -o /dev/null -w 'size=%{size_download}' "$BASE/api/config.php"
+check "summarize reaches OpenAI" 'OpenAI API 오류' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:abc123\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
+check "unknown item" '찾을 수 없습니다' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:nope\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
+check "logout" '"loggedIn":false' -c "$JAR" -b "$JAR" -X POST "$BASE/api/logout.php"
+
+# arXiv is an outside service: report, don't fail the PR on it.
+status=$(curl -s -c "$JAR" -b "$JAR" "${JSON[@]}" -d '{"password":"test-pass"}' "$BASE/api/login.php" > /dev/null; curl -s -b "$JAR" "$BASE/api/news.php")
+echo "arXiv status: $(printf '%s' "$status" | grep -o '"status":{[^}]*}' || echo "$status" | head -c 300)"
+printf '%s' "$status" | grep -q '"arxivFetchedAt":[0-9]' || echo "::warning::arXiv fetch did not succeed in the smoke test (see status above)"
+
+if grep -qiE 'fatal|warning|notice|deprecated' "$LOG"; then
+  echo "PHP server log:"; cat "$LOG"
+  echo "::error::PHP reported errors or warnings (see log above)"
+  failures=$((failures + 1))
+fi
+
+[ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }
+echo "All smoke checks passed"
