@@ -81,6 +81,10 @@ check "summarize uses ChatGPT model" 'OpenAI API 오류 (gpt-test-model)' -b "$J
 check "switch default to Gemini" '"provider":"gemini"' -b "$JAR" "${JSON[@]}" -d '{"provider":"gemini","models":{"openai":"gpt-test-model","gemini":"gemini-test-model"},"prompts":{}}' "$BASE/api/settings.php"
 check "summarize uses Gemini model" 'Gemini API 오류 (gemini-test-model)' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:abc123\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
 check "unknown item" '찾을 수 없습니다' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:nope\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
+# HTTPS enforcement: local requests are exempt; any other host is redirected or refused.
+check "http GET redirects to https" '301 https://news.example/api/health.php' -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: news.example' "$BASE/api/health.php"
+check "http POST is refused" 'HTTPS로 접속해 주세요' -H 'Host: news.example' "${JSON[@]}" -d '{"password":"test-pass"}' "$BASE/api/login.php"
+check "https gets HSTS" 'max-age=31536000' -sI -H 'Host: news.example' -H 'X-Forwarded-Proto: https' "$BASE/api/health.php"
 check "logout" '"loggedIn":false' -c "$JAR" -b "$JAR" -X POST "$BASE/api/logout.php"
 
 # arXiv is an outside service: report, don't fail the PR on it.

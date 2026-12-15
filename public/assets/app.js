@@ -2,6 +2,12 @@
 (function () {
   'use strict';
 
+  // HTTPS only: the server can't redirect static pages, so the browser does it (local test servers excepted).
+  if (location.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+    return;
+  }
+
   const state = {
     date: null,
     dates: [],
