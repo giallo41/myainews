@@ -3,7 +3,7 @@ AI news curator
 
 ## 배포 (Cafe24)
 
-`main` 브랜치에 push하면 GitHub Actions(`.github/workflows/deploy.yml`)가 `public/` 폴더를 Cafe24 웹호스팅의 `www/`로 FTP 업로드합니다.
+`main` 브랜치에 push하면 GitHub Actions(`.github/workflows/deploy.yml`)가 `public/` 폴더를 Cafe24 웹호스팅의 FTP 홈 폴더(= 웹 루트)로 FTP 업로드합니다.
 
 필요한 GitHub Secrets (Settings → Secrets and variables → Actions):
 
@@ -14,6 +14,6 @@ AI news curator
 | `CAFE24_FTP_PASSWORD` | Cafe24 FTP 비밀번호 |
 | `CAFE24_FTP_PORT` | (선택) 기본 21 |
 
-선택 Variables: `FTP_REMOTE_DIR` (기본 `www`), `SITE_URL` (기본 `http://mydimage.com`).
+선택 Variables: `FTP_REMOTE_DIR` (기본 `.` = FTP 홈 폴더), `SITE_URL` (기본 `http://mydimage.com`).
 
 Cafe24 호스팅 관리에서 **해외 IP 차단을 해제**해야 GitHub Actions에서 FTP 접속이 됩니다.

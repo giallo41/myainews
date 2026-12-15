@@ -17,7 +17,7 @@ jobs:
       FTP_USER: ${{ secrets.CAFE24_FTP_USER }}
       FTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
       FTP_PORT: ${{ secrets.CAFE24_FTP_PORT || '21' }}
-      REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR || 'www' }}
+      REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR || '.' }}
       SITE_URL: ${{ vars.SITE_URL || 'http://mydimage.com' }}
     steps:
       - name: Checkout
