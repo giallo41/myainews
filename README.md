@@ -17,3 +17,13 @@ AI news curator
 선택 Variables: `FTP_REMOTE_DIR` (기본 `.` = FTP 홈 폴더), `SITE_URL` (기본 `http://mydimage.com`).
 
 Cafe24 호스팅 관리에서 **해외 IP 차단을 해제**해야 GitHub Actions에서 FTP 접속이 됩니다.
+
+## 작업 방식 (PR)
+
+1. 새 브랜치에서 작업 후 push → `main` 대상 PR 생성
+2. PR이 열리면 `PR Check` 워크플로가 검사 (배포 없음)
+   - `public/index.html` 존재 여부
+   - 비밀키·`.pem`·`.env` 커밋 여부
+   - HTML 검사 (`html-validate`, 설정: `.htmlvalidate.json`)
+   - 워크플로 문법 검사 (`actionlint`)
+3. 검사 통과 + 리뷰 후 Merge → `main` 변경으로 Cafe24 자동 배포
