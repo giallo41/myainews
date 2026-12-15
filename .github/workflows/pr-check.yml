@@ -1,0 +1,36 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Site entry point exists
+        run: |
+          [ -f public/index.html ] || { echo "::error file=public/index.html::public/index.html is missing (it is the mydimage.com main page)"; exit 1; }
+
+      - name: No secrets committed
+        run: |
+          if files=$(git ls-files -z | xargs -0 grep -lIE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----' 2>/dev/null); [ -n "$files" ]; then
+            for f in $files; do echo "::error file=$f::Private key found in repository"; done
+            exit 1
+          fi
+          if bad=$(git ls-files | grep -E '\.(pem|key)$|(^|/)\.env$'); [ -n "$bad" ]; then
+            for f in $bad; do echo "::error file=$f::Secret-like file is tracked by git"; done
+            exit 1
+          fi
+          echo "No secrets found"
+
+      - name: Validate HTML
+        run: npx --yes html-validate@9 "public/**/*.html"
+
+      - name: Lint GitHub Actions workflows
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
