@@ -1,0 +1,2 @@
+# myainews
+AI news curator
