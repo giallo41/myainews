@@ -62,11 +62,36 @@ check "ingest is idempotent" '"added":0' -H 'X-Ingest-Token: test-token' "${JSON
 check "news lists email" '"sourceName":"TLDR AI"' -b "$JAR" "$BASE/api/news.php?date=$DAY"
 check "data file is not served" '404' -o /dev/null -w '%{http_code}' "$BASE/data/items/$DAY.php"
 check "config prints nothing" 'size=0' -o /dev/null -w 'size=%{size_download}' "$BASE/api/config.php"
+check "email detail" '"preview":"OpenAI released a new model."' -b "$JAR" "$BASE/api/item.php?id=gmail:abc123&date=$DAY"
+check "email detail has no summary yet" '"summary":null' -b "$JAR" "$BASE/api/item.php?id=gmail:abc123&date=$DAY"
+check "settings defaults" '"model":"gpt-4o-mini"' -b "$JAR" "$BASE/api/settings.php"
+check "settings output format" '출력 형식' -b "$JAR" "$BASE/api/settings.php"
+check "settings rejects bad model" '모델 이름에는' -b "$JAR" "${JSON[@]}" -d '{"model":"gpt 4; rm -rf","prompts":{}}' "$BASE/api/settings.php"
+check "settings save" '"model":"gpt-test-model"' -b "$JAR" "${JSON[@]}" -d '{"model":"gpt-test-model","prompts":{"paper":"테스트 프롬프트","newsletter":""}}' "$BASE/api/settings.php"
+check "settings keep prompt" '"paper":"테스트 프롬프트"' -b "$JAR" "$BASE/api/settings.php"
+check "settings empty prompt = default" '뉴스레터 이메일을 읽고' -b "$JAR" "$BASE/api/settings.php"
+check "settings need login" '로그인이 필요' "$BASE/api/settings.php"
+check "models reaches OpenAI" 'OpenAI 모델 목록 오류' -b "$JAR" "$BASE/api/models.php"
+check "summarize uses saved model" 'gpt-test-model' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:abc123\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
 check "summarize reaches OpenAI" 'OpenAI API 오류' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:abc123\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
 check "unknown item" '찾을 수 없습니다' -b "$JAR" "${JSON[@]}" -d "{\"id\":\"gmail:nope\",\"date\":\"$DAY\"}" "$BASE/api/summarize.php"
 check "logout" '"loggedIn":false' -c "$JAR" -b "$JAR" -X POST "$BASE/api/logout.php"
 
 # arXiv is an outside service: report, don't fail the PR on it.
+curl -s -c "$JAR" -b "$JAR" "${JSON[@]}" -d '{"password":"test-pass"}' "$BASE/api/login.php" > /dev/null
+paper=""
+for day in $(curl -s -b "$JAR" "$BASE/api/news.php" | php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach (array_slice($d["dates"] ?? [], 0, 5) as $x) { echo $x["date"], "\n"; }'); do
+  paper=$(curl -s -b "$JAR" "$BASE/api/news.php?date=$day" | php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d["items"] ?? [] as $i) { if ($i["source"] === "arxiv") { echo $i["id"], " ", $i["date"]; break; } }')
+  [ -n "$paper" ] && break
+done
+if [ -n "$paper" ]; then
+  detail=$(curl -s --max-time 60 -b "$JAR" "$BASE/api/item.php?id=${paper%% *}&date=${paper##* }")
+  echo "arXiv detail (${paper%% *}): $(printf '%s' "$detail" | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo json_encode(["abstract" => isset($d["abstract"]) ? mb_substr($d["abstract"], 0, 60) : null, "found" => $d["details"]["found"] ?? null, "authors" => count($d["details"]["authors"] ?? []), "emails" => $d["details"]["emails"] ?? [], "reason" => $d["details"]["reason"] ?? null], JSON_UNESCAPED_UNICODE);')"
+  printf '%s' "$detail" | grep -q '"abstract":' || echo "::warning::arXiv item detail did not return an abstract"
+else
+  echo "::warning::No arXiv items to test the detail endpoint with"
+fi
+
 status=$(curl -s -c "$JAR" -b "$JAR" "${JSON[@]}" -d '{"password":"test-pass"}' "$BASE/api/login.php" > /dev/null; curl -s -b "$JAR" "$BASE/api/news.php")
 echo "arXiv status: $(printf '%s' "$status" | grep -o '"status":{[^}]*}' || echo "$status" | head -c 300)"
 printf '%s' "$status" | grep -q '"arxivFetchedAt":[0-9]' || echo "::warning::arXiv fetch did not succeed in the smoke test (see status above)"

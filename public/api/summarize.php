@@ -1,32 +1,25 @@
 <?php
-// POST {id, date, refresh?}: Korean summary of one item (cached after the first call).
+// POST {id, date}: create a Korean summary with the model and prompt from the settings page.
+// Always calls OpenAI (the "요약하기" / "다시 요약" button); the result replaces the cached one.
 require __DIR__ . '/_bootstrap.php';
 require_method('POST');
 require_login();
 
 $body = read_json_body();
 $id = (string) ($body['id'] ?? '');
-$date = (string) ($body['date'] ?? '');
-$item = item_find($id, $date);
+$item = item_find($id, (string) ($body['date'] ?? ''));
 if ($item === null) {
     fail('항목을 찾을 수 없습니다.', 404);
 }
 
-$key = summary_key($id);
-if (empty($body['refresh'])) {
-    $cached = store_read($key);
-    if (is_array($cached)) {
-        json_out($cached + ['cached' => true]);
-    }
-}
-
-@set_time_limit(120);
+@set_time_limit(150);
 try {
-    $summary = openai_summarize($item);
+    $authorInfo = $item['source'] === 'arxiv' ? author_info_text(arxiv_details($id)) : '';
+    $summary = openai_summarize($item, $authorInfo);
 } catch (Throwable $e) {
     fail($e->getMessage(), 502);
 }
 $summary['id'] = $id;
 $summary['createdAt'] = date(DATE_ATOM);
-store_write($key, $summary);
-json_out($summary + ['cached' => false]);
+store_write(summary_key($id), $summary);
+json_out($summary);

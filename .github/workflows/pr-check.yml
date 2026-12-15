@@ -32,6 +32,9 @@ jobs:
           php -v | head -1
           find public tools -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: arXiv author parser test
+        run: php tools/test-arxiv-parser.php
+
       - name: API smoke test (PHP built-in server)
         run: bash tools/smoke-test.sh
 

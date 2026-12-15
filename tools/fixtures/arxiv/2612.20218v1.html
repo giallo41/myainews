@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>2612.20218v1</title></head>
+<body><div class="ltx_page_main"><article class="ltx_document">
+<h1 class="ltx_title ltx_title_document">EgoShift: Bounding the Action-Only Shortcut in Egocentric
+Spatial Updating for Vision–Language Models</h1>
+<div class="ltx_authors">
+<span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Faisal Ahmed
+</span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">John Quarles
+</span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Kevin Desai
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>Department of Computer Science, University of Texas at San Antonio
+</span>
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span><span id="id1" class="ltx_text ltx_font_typewriter" style="font-size:90%;">{faisal.ahmed, john.quarles, kevin.desai}@utsa.edu</span>
+</span></span></span></span></div>
+
+<div id="abstract1" class="ltx_abstract"><h6 class="ltx_title ltx_title_abstract">Abstract</h6>
+    
+<p id="abstract1.1" class="ltx_p">Robots and augmented-reality systems must track objects as their cameras move.
+A model may name an object correctly yet place it in the wrong direction after
+the camera turns. Recent benchmarks test this ability. They report one pooled
+accuracy per model, and guard against guessing with balanced answers, human
+references and text-only controls. By that measure the strongest
+models look close to solving the task. We show that a pooled score hides a
+failure those guards do not catch. These benchmarks ask where an object will be
+after a stated camera turn, and that turn alone rules out some answers. A
+model can therefore score well from the turn and never use the image. We call
+this an action-only shortcut. We present EgoShift, a benchmark of
+<math id="abstract1.m1" class="ltx_Math" alttext="12{,}786" display="inline" intent=":literal"><semantics><mn>12,786</mn><annotation encoding="application/x-tex">12{,}786</annotation></semantics></math> questions in simulated indoor scenes. A model must match an object across
+two views, say where it lies after a stated turn, and judge whether it is
+visible, out of view, or hidden. Our main contribution is a
+test for the shortcut. The camera geometry determines which answers each
+turn can produce. We compute the highest score the shortcut can reach, then
+build every turn to sit exactly there. The test catches what the usual guards miss.
+An earlier version of our data looked balanced, yet a system that saw only the
+stated turn scored <math id="abstract1.m2" class="ltx_Math" alttext="72.3\%" display="inline" intent=":literal"><semantics><mrow><mn>72.3</mn><mo>%</mo></mrow><annotation encoding="application/x-tex">72.3\%</annotation></semantics></math>. Across <math id="abstract1.m3" class="ltx_Math" alttext="36" display="inline" intent=":literal"><semantics><mn>36</mn><annotation encoding="application/x-tex">36</annotation></semantics></math> systems, accuracy does not fall as the
+turn grows larger. At <math id="abstract1.m4" class="ltx_Math" alttext="90^{\circ}" display="inline" intent=":literal"><semantics><msup><mn>90</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">90^{\circ}</annotation></semantics></math> and <math id="abstract1.m5" class="ltx_Math" alttext="180^{\circ}" display="inline" intent=":literal"><semantics><msup><mn>180</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">180^{\circ}</annotation></semantics></math> no frontier configuration
+scores above <math id="abstract1.m6" class="ltx_Math" alttext="50\%" display="inline" intent=":literal"><semantics><mrow><mn>50</mn><mo>%</mo></mrow><annotation encoding="application/x-tex">50\%</annotation></semantics></math>, and most give the same answer they give with no image. Trained annotators score far higher. A benchmark whose questions state an
+action should report accuracy per action. A pooled number reports progress that has
+not happened. The benchmark, model responses and audit code are public at <a href="https://github.com/UTSA-VIRLab/EgoShift" title="" class="ltx_ref ltx_url ltx_font_typewriter">https://github.com/UTSA-VIRLab/EgoShift</a>.</p>
+  
+</div>
+<div class="ltx_pagination ltx_role_newpage"></div>
+<div id="p1" class="ltx_para">
+<p id="p1.1" class="ltx_p"><span id="p1.1.1" class="ltx_text"></span></p>
+</div>
+<div id="p2" class="ltx_para ltx_align_center"><img src="2612.20218v1/tasks.png" id="p2.g1" class="ltx_graphics ltx_img_landscape" style="aspect-ratio:685/232;" width="685" height="232" alt="[Uncaptioned image]">
+</div>
+<figure id="S0.F1" class="ltx_figure ltx_align_center">
+<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure"><span id="S0.F1.4" class="ltx_text" style="font-size:90%;">Figure 1</span>: </span><span id="S0.F1.5" class="ltx_text" style="font-size:90%;">Examples from EgoShift, all from the development split. The red
+rectangle is the <em id="S0.F1.5.1" class="ltx_emph ltx_font_italic">box</em>, which marks the object in question. On the Task-B
+dial, teal is the correct answer and red is the answer a model gets by assuming
+the cart started straight ahead. In the Task-C occluded view a desk lamp
+<math id="S0.F1.m2" class="ltx_Math" alttext="0.80" display="inline" intent=":literal"><semantics><mn>0.80</mn><annotation encoding="application/x-tex">0.80</annotation></semantics></math> m from the camera covers the chair. Walls, doors and windows are never
+allowed to be the covering object.</span></figcaption>
+</figure>
+
+<section id="S1" class="ltx_section"><h2>1 Introduction</h2></section>
+</article></div></body></html>

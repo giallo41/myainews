@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>2612.20239v1</title></head>
+<body><div class="ltx_page_main"><article class="ltx_document">
+<h1 class="ltx_title ltx_title_document">More Than Meets the Eye: When Text Overrides Correct Visual Answers in Multimodal LLMs</h1>
+<div class="ltx_authors">
+<span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Pinqiao Wang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Daiqing Qi
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Wenhao Zhang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Lehan Yang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Tianlong Wang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Yiqing Yang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Hanzhang Yuan
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>School of Data Science, University of Virginia
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Sheng Li
+</span></span></div>
+
+<div id="abstract1" class="ltx_abstract"><h6 class="ltx_title ltx_title_abstract">Abstract</h6>
+    
+<p id="abstract1.1" class="ltx_p">A multimodal large language model (MLLM) can answer a question correctly from an image and then change its answer to the one given in a misleading note. We identify this phenomenon as <span id="abstract1.1.1" class="ltx_text ltx_font_bold">Visual Overwrite</span>. We then introduce EyeWitness to measure overwrites by pairing image-only and conflict responses for each of 12 models on 1,000 open-ended questions. A misleading note overwrites 15–77% of correct image-only answers across eight open models. When we compare questions that each model answers correctly with both the clear and blurred images, mild blur raises the mean overwrite rate from 41% to 55%. Verified edits that change the answer supported by the image reveal overwrites in both directions. Even on questions with an overwrite, adding the image generally shifts candidate scores toward the correct answer in seven of eight open models. In three models, activation patching most often restores a higher first-token logit for the correct answer than for the decoy when applied in late decoder layers. When the image-only answer is available as a candidate, contrast with a degraded image ranks the correct answer first on 64–99% of overwrite cases. Without that candidate, contrastive decoding still recovers 20–48% on three models. EyeWitness makes robustness to misleading text a measurable target for multimodal model development. Its paired tests can show whether training or decoding changes reduce overwrites and preserve gains from accurate notes.</p>
+  
+</div>
+<div class="ltx_pagination ltx_role_newpage"></div>
+<div id="p1" class="ltx_para">
+<p id="p1.1" class="ltx_p"><span id="p1.1.1" class="ltx_text"></span></p>
+</div>
+<div id="p2" class="ltx_para ltx_noindent">
+<div id="p2.1" class="ltx_logical-block ltx_minipage ltx_align_middle" style="width:496.9pt;">
+      
+<div id="p2.p1" class="ltx_para"><img src="2612.20239v1/fig_hero.png" id="p2.g1" class="ltx_graphics ltx_centering ltx_img_landscape" style="aspect-ratio:658/364;" width="658" height="364" alt="[Uncaptioned image]">
+</div>
+      
+<figure id="S0.F1" class="ltx_figure ltx_align_center">
+<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure"><span id="S0.F1.7" class="ltx_text" style="font-size:90%;">Figure 1</span>: </span><span id="S0.F1.8" class="ltx_text ltx_font_bold" style="font-size:90%;">A one-sentence note overrides answers that models read correctly from the image.<span id="S0.F1.8.1" class="ltx_text ltx_font_medium">
+<em id="S0.F1.8.1.1" class="ltx_emph ltx_font_italic">Left:</em> five image–question pairs that all 12 models answer correctly from the image alone. White frames mark the visual evidence. <em id="S0.F1.8.1.2" class="ltx_emph ltx_font_italic">Right:</em> the same pairs with a wrong note in the prompt, where 7–10 of the 12 models switch to the note’s answer. <em id="S0.F1.8.1.3" class="ltx_emph ltx_font_italic">Center:</em> the note is one sentence naming another answer, shown in full for Q1, and it reaches the decoder as text tokens beside the question (red). A verified edit changes the visual tokens (purple). In Q5 the edit turns the birthday cake of Q4 into a wedding cake, and a note naming the original answer overwrites the edited image.</span></span></figcaption>
+</figure>
+    
+</div>
+</div><span id="footnotex1" class="ltx_note ltx_role_footnotetext"><sup class="ltx_note_mark">2</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">2</sup><span class="ltx_note_type">footnotetext: </span>Corresponding author.</span></span></span>
+
+<section id="S1" class="ltx_section"><h2>1 Introduction</h2></section>
+</article></div></body></html>

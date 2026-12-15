@@ -12,6 +12,8 @@ require_once __DIR__ . '/lib/http.php';
 require_once __DIR__ . '/lib/store.php';
 require_once __DIR__ . '/lib/items.php';
 require_once __DIR__ . '/lib/arxiv.php';
+require_once __DIR__ . '/lib/arxiv_html.php';
+require_once __DIR__ . '/lib/settings.php';
 require_once __DIR__ . '/lib/openai.php';
 
 /** Server config: api/config.php (written by the deploy workflow, never committed). */
