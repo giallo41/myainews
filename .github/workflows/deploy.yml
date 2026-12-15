@@ -43,20 +43,60 @@ jobs:
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
-      - name: Upload public/ to Cafe24
+      - name: Configure lftp
         run: |
           cat > ~/.lftprc <<'EOF'
           set ftp:ssl-allow no
           set ftp:passive-mode yes
+          set ftp:prefer-epsv no
           set net:timeout 20
           set net:max-retries 2
           set net:reconnect-interval-base 5
+          set cmd:fail-exit yes
           EOF
-          lftp -u "$FTP_USER","$FTP_PASSWORD" -p "$FTP_PORT" "$FTP_HOST" <<EOF
-          cd "$REMOTE_DIR" || exit 1
-          mirror --reverse --verbose --only-newer --no-perms public/ ./
-          bye
-          EOF
+
+      - name: "FTP 1/4: Login"
+        env:
+          LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: |
+          if ! out=$(lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "quote PWD; bye" 2>&1); then
+            echo "$out"
+            if echo "$out" | grep -q "530"; then
+              echo "::error::FTP login failed (530). Check CAFE24_FTP_USER / CAFE24_FTP_PASSWORD (typos, leading/trailing spaces)."
+            else
+              echo "::error::FTP login failed. See output above."
+            fi
+            exit 1
+          fi
+          echo "$out"
+          echo "Login OK"
+
+      - name: "FTP 2/4: List home folder (data connection)"
+        env:
+          LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: |
+          if ! lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cls -1a; bye"; then
+            echo "::error::Login works but listing failed: the FTP passive data connection is likely blocked from overseas IPs (Cafe24 해외 IP 차단) or by a firewall."
+            exit 1
+          fi
+
+      - name: "FTP 3/4: Check remote folder"
+        env:
+          LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: |
+          if ! lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cd \"$REMOTE_DIR\"; cls -1a; bye"; then
+            echo "::error::Remote folder '$REMOTE_DIR' not found. Pick the web root from the listing in the previous step and set the FTP_REMOTE_DIR repository variable."
+            exit 1
+          fi
+
+      - name: "FTP 4/4: Upload public/"
+        env:
+          LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: |
+          if ! lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cd \"$REMOTE_DIR\"; mirror --reverse --verbose --only-newer --no-perms public/ ./; bye"; then
+            echo "::error::Upload failed. Check write permission on '$REMOTE_DIR' and the output above."
+            exit 1
+          fi
 
       - name: Smoke test
         run: |
