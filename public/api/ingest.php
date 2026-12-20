@@ -1,8 +1,8 @@
 <?php
-// POST from the Gmail Apps Script (tools/gmail-sync.gs).
-// Header X-Ingest-Token: <INGEST_TOKEN>; body {messages: [{id, subject, from, date, body, link}]}
+// Gmail Apps Script (tools/gmail-sync.gs) endpoint. Header X-Ingest-Token: <INGEST_TOKEN>.
+// GET: the news sender domains to search Gmail for (edited on the settings page).
+// POST {messages: [{id, subject, from, date, body, link}]}: store emails from those senders.
 require __DIR__ . '/_bootstrap.php';
-require_method('POST');
 
 $token = (string) cfg('ingest_token', '');
 $given = (string) ($_SERVER['HTTP_X_INGEST_TOKEN'] ?? '');
@@ -10,15 +10,28 @@ if ($token === '' || !hash_equals($token, $given)) {
     fail('Unauthorized', 401);
 }
 
+$senders = news_senders();
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    json_out(['senders' => $senders, 'days' => LIST_DAYS]);
+}
+require_method('POST');
+
 $body = read_json_body();
 $messages = is_array($body['messages'] ?? null) ? $body['messages'] : [];
 
 $items = [];
+$skipped = 0;
 foreach (array_slice($messages, 0, 200) as $m) {
     $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($m['id'] ?? ''));
     $subject = trim((string) ($m['subject'] ?? ''));
     $sentAt = (string) ($m['date'] ?? '');
+    $from = (string) ($m['from'] ?? '');
     if ($id === '' || $subject === '' || $sentAt === '') {
+        continue;
+    }
+    $domain = sender_domain($from);
+    if (!sender_allowed($domain, $senders)) {
+        $skipped++;
         continue;
     }
     try {
@@ -29,7 +42,8 @@ foreach (array_slice($messages, 0, 200) as $m) {
     $items[] = [
         'id' => "gmail:$id",
         'source' => 'email',
-        'sourceName' => sender_name((string) ($m['from'] ?? '')),
+        'sourceName' => sender_name($from),
+        'sender' => $domain,
         'title' => $subject,
         'url' => (string) ($m['link'] ?? ''),
         'date' => $date,
@@ -45,7 +59,7 @@ store_update('meta', function ($meta) use ($added) {
     $meta['emailAdded'] = $added;
     return $meta;
 });
-json_out(['received' => count($items), 'added' => $added]);
+json_out(['received' => count($items), 'added' => $added, 'skipped' => $skipped]);
 
 /** "TLDR AI <dan@tldrnewsletter.com>" -> "TLDR AI" */
 function sender_name(string $from): string

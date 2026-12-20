@@ -35,6 +35,9 @@ jobs:
       - name: arXiv author parser test
         run: php tools/test-arxiv-parser.php
 
+      - name: Recommendation (TF-IDF) test
+        run: php tools/test-recommend.php
+
       - name: API smoke test (PHP built-in server)
         run: bash tools/smoke-test.sh
 

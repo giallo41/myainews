@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /*
- * Summary settings edited on the settings page: default provider (ChatGPT or Gemini),
- * the model for each provider, and the instruction prompts.
+ * Settings edited on the settings page: default provider (ChatGPT or Gemini),
+ * the model for each provider, the instruction prompts, and the news sender domains
+ * (the Gmail sync asks the server for this list, and ingest keeps only these senders).
  * Stored in data/settings.php. Empty values fall back to the defaults below.
  * The JSON output format is fixed (SUMMARY_OUTPUT_FORMAT) because the app parses it.
  */
@@ -34,6 +35,16 @@ const SUMMARY_OUTPUT_FORMAT = <<<'TXT'
 TXT;
 
 const SETTINGS_PROMPT_MAX = 8000;
+const SETTINGS_SENDERS_MAX = 30;
+
+const DEFAULT_NEWS_SENDERS = [
+    'deeplearning.ai',
+    'aiweekly.co',
+    'substack.com',
+    'aimakerspace.io',
+    'tldrnewsletter.com',
+    'machinelearningmastery.com',
+];
 
 function settings_defaults(): array
 {
@@ -47,7 +58,14 @@ function settings_defaults(): array
             'paper' => DEFAULT_PROMPT_PAPER,
             'newsletter' => DEFAULT_PROMPT_NEWSLETTER,
         ],
+        'senders' => DEFAULT_NEWS_SENDERS,
     ];
+}
+
+/** News sender domains: the saved list, or the default one. */
+function news_senders(): array
+{
+    return settings_get()['senders'];
 }
 
 /** Effective settings: saved values, defaults where empty. */
@@ -70,10 +88,12 @@ function settings_get(): array
         $prompts[$key] = $value !== '' ? $value : $default;
     }
     $provider = (string) ($saved['provider'] ?? '');
+    $senders = is_array($saved['senders'] ?? null) && $saved['senders'] ? $saved['senders'] : $defaults['senders'];
     return [
         'provider' => isset(LLM_PROVIDERS[$provider]) ? $provider : $defaults['provider'],
         'models' => $models,
         'prompts' => $prompts,
+        'senders' => $senders,
         'updatedAt' => $saved['updatedAt'] ?? null,
     ];
 }
@@ -103,10 +123,36 @@ function settings_save(array $input): ?string
         }
         $prompts[$key] = $value === $default ? '' : $value;
     }
+    $senders = [];
+    if (isset($input['senders'])) {
+        foreach ((array) $input['senders'] as $sender) {
+            $sender = strtolower(trim((string) $sender));
+            $sender = (string) preg_replace('/^.*@/', '', $sender); // "dan@tldrnewsletter.com" -> domain
+            if ($sender === '') {
+                continue;
+            }
+            if (!preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/', $sender)) {
+                return "발신 도메인 형식이 올바르지 않습니다: $sender";
+            }
+            $senders[$sender] = true;
+        }
+        if (!$senders) {
+            return '뉴스 발신 도메인을 하나 이상 입력해 주세요.';
+        }
+        if (count($senders) > SETTINGS_SENDERS_MAX) {
+            return '발신 도메인은 ' . SETTINGS_SENDERS_MAX . '개까지 넣을 수 있습니다.';
+        }
+        $senders = array_keys($senders);
+    } else {
+        $senders = settings_get()['senders'];
+    }
+    // Saving the default list verbatim stores "use default".
+    $senders = $senders === $defaults['senders'] ? [] : $senders;
     store_write('settings', [
         'provider' => $provider,
         'models' => $models,
         'prompts' => $prompts,
+        'senders' => $senders,
         'updatedAt' => time(),
     ]);
     return null;

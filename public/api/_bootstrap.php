@@ -17,6 +17,7 @@ require_once __DIR__ . '/lib/settings.php';
 require_once __DIR__ . '/lib/openai.php';
 require_once __DIR__ . '/lib/gemini.php';
 require_once __DIR__ . '/lib/llm.php';
+require_once __DIR__ . '/lib/recommend.php';
 
 /** Server config: api/config.php (written by the deploy workflow, never committed). */
 function app_config(): array

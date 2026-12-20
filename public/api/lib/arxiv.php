@@ -3,15 +3,39 @@ declare(strict_types=1);
 
 const ARXIV_REFRESH_SECONDS = 3 * 3600;   // re-fetch at most every 3 hours
 const ARXIV_RETRY_SECONDS = 10 * 60;      // after a failure, wait 10 minutes
+const ARXIV_PAGE = 200;
+const ARXIV_MAX_PAGES = 5;                // at most 1,000 papers per refresh
 
-/** Latest cs.AI papers from the arXiv API, newest submissions first. */
-function arxiv_fetch(int $max = 200): array
+/**
+ * cs.AI papers submitted since $since (unix time), newest first. Pages through the API
+ * until it reaches $since, so the first run fills the whole 7-day list; later runs
+ * usually need one page.
+ */
+function arxiv_fetch_since(int $since): array
+{
+    $all = [];
+    for ($page = 0; $page < ARXIV_MAX_PAGES; $page++) {
+        if ($page > 0) {
+            sleep(3); // arXiv asks for 3 seconds between API calls
+        }
+        $items = arxiv_fetch(ARXIV_PAGE, $page * ARXIV_PAGE);
+        $all = array_merge($all, $items);
+        $oldest = $items ? strtotime((string) end($items)['publishedAt']) : 0;
+        if (count($items) < ARXIV_PAGE || $oldest < $since) {
+            break;
+        }
+    }
+    return $all;
+}
+
+/** One page of the latest cs.AI papers from the arXiv API, newest submissions first. */
+function arxiv_fetch(int $max = ARXIV_PAGE, int $start = 0): array
 {
     $url = 'https://export.arxiv.org/api/query?' . http_build_query([
         'search_query' => 'cat:cs.AI',
         'sortBy' => 'submittedDate',
         'sortOrder' => 'descending',
-        'start' => 0,
+        'start' => $start,
         'max_results' => $max,
     ]);
     [$status, $body] = http_request('GET', $url, [], null, 45);
@@ -83,7 +107,12 @@ function arxiv_refresh_if_stale(bool $force = false): void
             $m['arxivAttemptedAt'] = $now;
             return $m;
         });
-        $added = items_merge(arxiv_fetch());
+        // Back to the previous fetch (minus a day for late announcements), never past the list window.
+        $dates = recent_dates();
+        $windowStart = (new DateTime(end($dates) . ' 00:00:00', new DateTimeZone(APP_TZ)))->getTimestamp();
+        $since = max($windowStart, (int) ($meta['arxivFetchedAt'] ?? 0) - 86400);
+        @set_time_limit(120);
+        $added = items_merge(arxiv_fetch_since($since));
         store_update('meta', function ($m) use ($now, $added) {
             $m['arxivFetchedAt'] = $now;
             $m['arxivAdded'] = $added;

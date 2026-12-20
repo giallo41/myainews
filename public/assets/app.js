@@ -1,4 +1,4 @@
-// AI News front end: date list, source filter, news list, detail panel, settings page.
+// AI News front end: 7-day list (news + papers, recommended first), detail panel, settings page.
 (function () {
   'use strict';
 
@@ -9,10 +9,11 @@
   }
 
   const state = {
-    date: null,
-    dates: [],
+    range: null,      // {from, to}
     items: [],
+    interests: null,  // {keywords, clickedItems, clicks, days}
     filter: 'all',
+    sort: 'recommend',
     query: '',
     selectedId: null,
     settings: null,   // {settings, defaults, providers, outputFormat} from api/settings.php
@@ -29,8 +30,9 @@
     password: $('password'),
     loginError: $('login-error'),
     appView: $('app-view'),
-    dateList: $('date-list'),
     filters: $('filters'),
+    sorts: $('sorts'),
+    interests: $('interests'),
     search: $('search'),
     layout: document.querySelector('.layout'),
     listTitle: $('list-title'),
@@ -44,12 +46,19 @@
     settingsForm: $('settings-form'),
     promptPaper: $('prompt-paper'),
     promptNewsletter: $('prompt-newsletter'),
+    senders: $('senders'),
+    interestsReset: $('interests-reset'),
+    interestsSummary: $('interests-summary'),
+    interestsKeywords: $('interests-keywords'),
+    interestsOpened: $('interests-opened'),
     outputFormat: $('output-format'),
     settingsMsg: $('settings-msg'),
   };
 
-  const SOURCE_LABEL = { email: '뉴스레터', arxiv: 'arXiv' };
-  const FILTER_LABEL = { all: '전체', email: '뉴스레터', arxiv: 'arXiv 논문' };
+  const SOURCE_LABEL = { email: '뉴스', arxiv: '논문' };
+  const FILTER_LABEL = { all: '전체', email: '뉴스', arxiv: '논문' };
+  const RECOMMEND_TOP = 10;      // how many unread items get the 추천 mark
+  const RECOMMEND_MIN = 0.05;    // below this similarity an item isn't recommended
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const PROVIDERS = ['openai', 'gemini'];
   const PROVIDER_LABEL = { openai: 'ChatGPT', gemini: 'Gemini' };
@@ -150,34 +159,59 @@
   }
 
   function renderStatus(status) {
-    const parts = [];
+    const parts = ['최근 7일'];
     const arxiv = timeAgo(status.arxivFetchedAt);
     parts.push('arXiv ' + (arxiv ? arxiv + ' 갱신' : '아직 가져오지 않음'));
     const email = timeAgo(status.emailIngestedAt);
-    parts.push('뉴스레터 ' + (email ? email + ' 동기화' : '동기화 전'));
+    parts.push('뉴스 ' + (email ? email + ' 동기화' : '동기화 전'));
     if (status.arxivError) parts.push('arXiv 오류: ' + status.arxivError);
     el.status.textContent = parts.join(' · ');
   }
 
-  function renderDates() {
-    el.dateList.replaceChildren(...state.dates.map((d) => h('li', {}, [
-      h('button', {
-        type: 'button',
-        class: 'date-btn',
-        'aria-current': d.date === state.date ? 'date' : null,
-        onclick: () => loadNews(d.date),
-      }, [
-        h('span', { class: 'day', text: formatDate(d.date, false) }),
-        h('span', { class: 'count', text: d.count + '건' }),
-      ]),
-    ])));
+  function hasProfile() {
+    return !!(state.interests && state.interests.clicks > 0);
   }
 
+  function renderInterests() {
+    const info = state.interests;
+    if (!hasProfile()) {
+      el.interests.replaceChildren(h('p', { class: 'hint', text: '항목을 열어 보면 제목·내용의 키워드가 최근 30일 동안 쌓여, 관심 있을 만한 항목을 위로 추천합니다.' }));
+      return;
+    }
+    el.interests.replaceChildren(
+      h('span', { class: 'interests-label', text: `관심 키워드 (최근 ${info.days}일, ${info.clickedItems}개 항목)` }),
+      h('ul', { class: 'keywords' }, info.keywords.slice(0, 12).map((k) => h('li', { text: k.term }))),
+    );
+  }
+
+  /** Newest first by publishedAt. */
+  function byNewest(a, b) {
+    return a.publishedAt < b.publishedAt ? 1 : a.publishedAt > b.publishedAt ? -1 : 0;
+  }
+
+  /**
+   * 추천순: unread items by similarity to the click profile, then the rest newest first.
+   * The top unread matches get the 추천 mark. Without clicks yet, the order is newest first.
+   */
   function visibleItems() {
     const q = state.query.trim().toLowerCase();
-    return state.items.filter((item) =>
+    const items = state.items.filter((item) =>
       (state.filter === 'all' || item.source === state.filter) &&
       (!q || item.title.toLowerCase().includes(q)));
+    const recommended = new Set();
+    if (hasProfile()) {
+      items.filter((item) => !item.read && item.score >= RECOMMEND_MIN)
+        .sort((a, b) => b.score - a.score || byNewest(a, b))
+        .slice(0, RECOMMEND_TOP)
+        .forEach((item) => recommended.add(item.id));
+    }
+    items.forEach((item) => { item.recommended = recommended.has(item.id); });
+    if (state.sort === 'recommend' && hasProfile()) {
+      items.sort((a, b) => (a.read - b.read) || (b.score - a.score) || byNewest(a, b));
+    } else {
+      items.sort(byNewest);
+    }
+    return items;
   }
 
   function authorSummary(item) {
@@ -195,19 +229,28 @@
       chip.setAttribute('aria-pressed', String(key === state.filter));
       chip.textContent = FILTER_LABEL[key] + ' ' + counts[key];
     });
+    el.sorts.querySelectorAll('.chip').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.sort === state.sort));
+    });
 
-    el.listTitle.textContent = state.date ? formatDate(state.date, true) : '뉴스';
+    const range = state.range ? ` (${formatDate(state.range.from, false)} ~ ${formatDate(state.range.to, false)})` : '';
+    const order = state.sort === 'recommend' && hasProfile() ? '추천순' : '최신순';
+    el.listTitle.textContent = `최근 7일${range} · ${order}`;
     el.empty.hidden = items.length > 0;
     el.list.replaceChildren(...items.map((item) => {
       const meta = [h('span', { class: 'badge ' + item.source, text: SOURCE_LABEL[item.source] || item.source })];
+      if (item.recommended) meta.unshift(h('span', { class: 'badge rec', text: '추천' }));
+      meta.push(h('span', { text: formatDate(item.date, false) }));
       if (item.sourceName && item.source === 'email') meta.push(h('span', { text: item.sourceName }));
       const authors = authorSummary(item);
       if (authors) meta.push(h('span', { text: authors }));
+      if (item.recommended && item.matched.length) meta.push(h('span', { class: 'matched', text: '관심: ' + item.matched.join(', ') }));
       if (item.summarized) meta.push(h('span', { class: 'done', text: '요약됨' }));
+      if (item.read) meta.push(h('span', { class: 'read-mark', text: '읽음' }));
       return h('li', {}, [
         h('button', {
           type: 'button',
-          class: 'news-item',
+          class: 'news-item' + (item.read ? ' is-read' : ''),
           'aria-current': item.id === state.selectedId ? 'true' : null,
           onclick: () => openItem(item),
         }, [
@@ -232,7 +275,7 @@
     if (item.sourceName) meta.push(h('span', { text: item.sourceName }));
     const links = [];
     if (item.url) {
-      links.push(h('a', { class: 'original', href: item.url, target: '_blank', rel: 'noopener', text: item.source === 'arxiv' ? 'arXiv 페이지 ↗' : '원문 메일 ↗' }));
+      links.push(h('a', { class: 'original', href: item.url, target: '_blank', rel: 'noopener', text: item.source === 'arxiv' ? 'arXiv 페이지 ↗' : '원문 메일 (Gmail) ↗' }));
     }
     if (detail && detail.pdfUrl) links.push(h('a', { class: 'original', href: detail.pdfUrl, target: '_blank', rel: 'noopener', text: 'PDF ↗' }));
     if (detail && detail.details && detail.details.found) {
@@ -245,7 +288,7 @@
         type: 'button',
         id: 'summary-jump',
         class: detail.summary ? 'secondary-btn' : 'primary-btn',
-        text: detail.summary ? '요약 보기 ↓' : '요약하기',
+        text: detail.summary ? '번역·요약 보기 ↓' : '번역·요약',
         onclick: () => {
           const hasSummary = !!document.querySelector('#summary-area.summary-box');
           if (!hasSummary) summarize(item);
@@ -288,27 +331,27 @@
       : [];
     const created = summary.createdAt ? new Date(summary.createdAt).toLocaleString('ko-KR') : '';
     return h('div', { class: 'summary-box', id: 'summary-area' }, [
-      h('h3', { text: '한글 요약' }),
+      h('h3', { text: '한국어 번역·요약' }),
       h('p', { text: summary.summary }),
       ...section('핵심 포인트', summary.keyPoints),
       ...section('시사점 (Implication)', summary.implications),
       ...section('키워드', summary.keywords, 'keywords'),
       h('div', { class: 'summary-foot' }, [
         h('span', { text: [PROVIDER_LABEL[summary.provider || 'openai'], summary.model, created].filter(Boolean).join(' · ') }),
-        h('button', { type: 'button', class: 'secondary-btn', text: '다시 요약', onclick: () => summarize(item) }),
+        h('button', { type: 'button', class: 'secondary-btn', text: '다시 번역·요약', onclick: () => summarize(item) }),
       ]),
     ]);
   }
 
   function summaryCta(item, message, isError) {
     const label = defaultModelLabel();
-    let text = message || `기본 요약 모델${label ? ' (' + label + ')' : ''}로 한글 요약을 만듭니다.`;
+    let text = message || `설정한 모델${label ? ' (' + label + ')' : ''}로 내용을 한국어로 번역해 요약합니다.`;
     if (!message && defaultProviderMissingKey()) {
       text += ' 이 모델의 API 키가 서버에 없어 요약이 실패합니다. 설정에서 다른 모델을 골라 주세요.';
     }
     return h('div', { class: 'summary-cta', id: 'summary-area' }, [
       h('p', { class: isError ? 'error' : null, text }),
-      h('button', { type: 'button', class: 'primary-btn', text: isError ? '다시 시도' : '요약하기', onclick: () => summarize(item) }),
+      h('button', { type: 'button', class: 'primary-btn', text: isError ? '다시 시도' : '번역·요약', onclick: () => summarize(item) }),
     ]);
   }
 
@@ -319,7 +362,7 @@
 
   async function summarize(item) {
     replaceSummaryArea(h('div', { class: 'summary-cta', id: 'summary-area' }, [
-      h('p', { class: 'loading', text: `${defaultModelLabel() || '기본 모델'}로 한글 요약을 만드는 중` }),
+      h('p', { class: 'loading', text: `${defaultModelLabel() || '설정한 모델'}로 번역·요약하는 중` }),
     ]));
     try {
       const summary = await api('summarize.php', { method: 'POST', body: { id: item.id, date: item.date } });
@@ -327,7 +370,7 @@
       item.summarized = true;
       replaceSummaryArea(summaryNodes(item, summary));
       const jump = $('summary-jump');
-      if (jump) { jump.textContent = '요약 보기 ↓'; jump.className = 'secondary-btn'; }
+      if (jump) { jump.textContent = '번역·요약 보기 ↓'; jump.className = 'secondary-btn'; }
       renderList();
     } catch (err) {
       if (state.selectedId !== item.id) return;
@@ -337,6 +380,7 @@
 
   async function openItem(item) {
     state.selectedId = item.id;
+    item.read = true; // the server records the click when the detail loads
     el.detail.hidden = false;
     el.layout.classList.add('has-detail');
     el.detail.scrollTop = 0;
@@ -357,10 +401,10 @@
 
     const body = [...detailHeader(item, detail)];
     if (item.source === 'arxiv') {
-      body.push(...authorsSection(detail));
       body.push(h('h3', { text: 'Abstract' }), h('p', { class: 'abstract', text: detail.abstract || '(초록 없음)' }));
+      body.push(...authorsSection(detail));
     } else {
-      body.push(h('h3', { text: '본문 미리보기' }), h('div', { class: 'preview', text: detail.preview || '(본문 없음)' }));
+      body.push(h('h3', { text: '메일 내용' }), h('div', { class: 'preview', text: detail.preview || '(본문 없음)' }));
     }
     body.push(detail.summary ? summaryNodes(item, detail.summary) : summaryCta(item));
     el.detailBody.replaceChildren(...body);
@@ -368,17 +412,17 @@
 
   // ---------- news data ----------
 
-  async function loadNews(date) {
+  async function loadNews() {
     el.status.textContent = '불러오는 중…';
     try {
-      const data = await api('news.php' + (date ? '?date=' + encodeURIComponent(date) : ''));
+      const data = await api('news.php');
       state.loaded = true;
-      state.date = data.date;
-      state.dates = data.dates;
+      state.range = { from: data.from, to: data.to };
       state.items = data.items;
+      state.interests = data.interests;
       if (!state.items.some((item) => item.id === state.selectedId)) closeDetail();
       renderStatus(data.status);
-      renderDates();
+      renderInterests();
       renderList();
     } catch (err) {
       el.status.textContent = err.message;
@@ -413,11 +457,34 @@
     markSelectedProvider();
     el.promptPaper.value = data.settings.prompts.paper;
     el.promptNewsletter.value = data.settings.prompts.newsletter;
+    el.senders.value = data.settings.senders.join('\n');
     el.outputFormat.textContent = data.outputFormat;
+  }
+
+  function renderInterestsCard(data) {
+    el.interestsSummary.textContent = data.clicks
+      ? `최근 ${data.days}일 동안 ${data.clickedItems}개 항목을 ${data.clicks}번 열었습니다. 이 키워드와 TF-IDF로 비슷한 항목을 추천합니다.`
+      : '아직 클릭 기록이 없습니다. 목록에서 항목을 열면 쌓입니다.';
+    el.interestsKeywords.replaceChildren(...data.keywords.map((k) => h('li', { text: k.term, title: '가중치 ' + k.weight })));
+    el.interestsOpened.replaceChildren(...data.opened.map((o) => h('li', {}, [
+      h('span', { class: 'badge ' + o.source, text: SOURCE_LABEL[o.source] || o.source }),
+      h('span', { text: ' ' + o.title }),
+      h('span', { class: 'hint', text: ` · ${o.clicks}회 · ${timeAgo(o.lastAt)}` }),
+    ])));
+    el.interestsReset.disabled = !data.clicks;
+  }
+
+  async function loadInterestsCard(options) {
+    try {
+      renderInterestsCard(await api('interests.php', options));
+    } catch (err) {
+      el.interestsSummary.textContent = err.message;
+    }
   }
 
   async function openSettings() {
     el.settingsMsg.textContent = '불러오는 중…';
+    loadInterestsCard();
     try {
       fillSettingsForm(await loadSettings());
       const saved = state.settings.settings.updatedAt;
@@ -439,10 +506,12 @@
           provider: PROVIDERS.find((p) => providerInput(p).checked) || 'openai',
           models: { openai: modelInput('openai').value.trim(), gemini: modelInput('gemini').value.trim() },
           prompts: { paper: el.promptPaper.value, newsletter: el.promptNewsletter.value },
+          senders: el.senders.value.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean),
         },
       });
       fillSettingsForm(state.settings);
-      el.settingsMsg.textContent = '저장했습니다. 다음 요약부터 적용됩니다.';
+      state.loaded = false; // the sender list changes what the news list shows
+      el.settingsMsg.textContent = '저장했습니다. 다음 번역·요약과 Gmail 동기화부터 적용됩니다.';
     } catch (err) {
       el.settingsMsg.textContent = err.message;
     } finally {
@@ -454,7 +523,8 @@
     const reset = event.target.closest('[data-reset]');
     if (!reset || !state.settings) return;
     const key = reset.dataset.reset;
-    (key === 'paper' ? el.promptPaper : el.promptNewsletter).value = state.settings.defaults.prompts[key];
+    if (key === 'senders') el.senders.value = state.settings.defaults.senders.join('\n');
+    else (key === 'paper' ? el.promptPaper : el.promptNewsletter).value = state.settings.defaults.prompts[key];
     el.settingsMsg.textContent = '기본값을 채웠습니다. 저장을 눌러야 적용됩니다.';
   });
 
@@ -516,6 +586,20 @@
     if (!chip) return;
     state.filter = chip.dataset.filter;
     renderList();
+  });
+
+  el.sorts.addEventListener('click', (event) => {
+    const chip = event.target.closest('.chip');
+    if (!chip) return;
+    state.sort = chip.dataset.sort;
+    renderList();
+  });
+
+  el.interestsReset.addEventListener('click', async () => {
+    if (!window.confirm('최근 30일 클릭 기록을 모두 지울까요? 추천이 처음부터 다시 시작됩니다.')) return;
+    el.interestsReset.disabled = true;
+    await loadInterestsCard({ method: 'POST', body: { reset: true } });
+    state.loaded = false;
   });
 
   el.search.addEventListener('input', () => {
