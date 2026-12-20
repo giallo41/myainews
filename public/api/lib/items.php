@@ -4,8 +4,11 @@ declare(strict_types=1);
 /*
  * News items, one file per day: data/items/YYYY-MM-DD.php = { "<id>": item, ... }
  * item: id, source ("arxiv" | "email"), sourceName, title, url, date (KST, Y-m-d),
- *       publishedAt (ISO 8601), authors (list), body (abstract / email text, server-side only)
+ *       publishedAt (ISO 8601), authors (list), body (abstract / email text, server-side only),
+ *       sender (email only: sender's domain, e.g. "tldrnewsletter.com")
  */
+
+const LIST_DAYS = 7; // the list shows the last 7 days (today included)
 
 function kst_date(string $iso): string
 {
@@ -61,6 +64,55 @@ function items_dates(int $limit = 60): array
     return $result;
 }
 
+/** Dates of the list window, newest first. */
+function recent_dates(int $days = LIST_DAYS): array
+{
+    $dates = [];
+    $day = new DateTime('today', new DateTimeZone(APP_TZ));
+    for ($i = 0; $i < $days; $i++) {
+        $dates[] = $day->format('Y-m-d');
+        $day->modify('-1 day');
+    }
+    return $dates;
+}
+
+/** Items of the last 7 days, id => item. Emails from senders no longer on the list are left out. */
+function items_recent(array $senders): array
+{
+    $items = [];
+    foreach (recent_dates() as $date) {
+        foreach (store_read("items/$date", []) as $id => $item) {
+            if ($item['source'] === 'email' && isset($item['sender']) && !sender_allowed($item['sender'], $senders)) {
+                continue;
+            }
+            $items[$id] = $item;
+        }
+    }
+    return $items;
+}
+
+/** "TLDR AI <dan@tldrnewsletter.com>" -> "tldrnewsletter.com" */
+function sender_domain(string $from): string
+{
+    if (preg_match('/<([^<>]+)>/', $from, $m)) {
+        $from = $m[1];
+    }
+    $at = strrpos($from, '@');
+    return $at === false ? '' : strtolower(trim(substr($from, $at + 1), " \t>\"'"));
+}
+
+/** True when the domain is one of the news senders or a subdomain of one ("mail.deeplearning.ai"). */
+function sender_allowed(string $domain, array $senders): bool
+{
+    $domain = strtolower($domain);
+    foreach ($senders as $allowed) {
+        if ($domain === $allowed || substr($domain, -strlen($allowed) - 1) === '.' . $allowed) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function items_for_date(string $date): array
 {
     return valid_date($date) ? array_values(store_read("items/$date", [])) : [];
@@ -95,4 +147,10 @@ function item_public(array $item): array
         'authorCount' => count($item['authors'] ?? []),
         'summarized' => store_exists(summary_key($item['id'])),
     ];
+}
+
+/** The short text shown for an email: the newsletter with links and separators removed. */
+function email_brief(array $item, int $max = 1500): string
+{
+    return text_cut(email_clean_text((string) ($item['body'] ?? '')), $max);
 }

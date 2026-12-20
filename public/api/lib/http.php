@@ -27,10 +27,9 @@ function http_request(string $method, string $url, array $headers = [], ?string 
     $response = curl_exec($ch);
     if ($response === false) {
         $error = curl_error($ch);
-        curl_close($ch);
         throw new RuntimeException("HTTP request failed: $error");
     }
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
+    // No curl_close(): handles close when freed (PHP 8+), and the call is deprecated in PHP 8.5.
     return [$status, (string) $response];
 }

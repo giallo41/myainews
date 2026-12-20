@@ -1,6 +1,7 @@
 <?php
-// GET: summary settings, defaults and providers. POST {provider, models:{openai, gemini}, prompts:{paper, newsletter}}: save.
-// Empty model / prompt fields mean "use the default".
+// GET: settings, defaults and providers.
+// POST {provider, models:{openai, gemini}, prompts:{paper, newsletter}, senders:[domain, ...]}: save.
+// Empty model / prompt fields mean "use the default"; senders left out keep the saved list.
 require __DIR__ . '/_bootstrap.php';
 require_login();
 

@@ -59,7 +59,8 @@ function summarize_item(array $item, string $authorInfo = ''): array
     } elseif (!empty($item['authors'])) {
         $user .= '저자: ' . implode(', ', array_slice($item['authors'], 0, 15)) . "\n";
     }
-    $user .= "\n" . ($isPaper ? '초록' : '본문') . ":\n" . text_cut((string) ($item['body'] ?? ''), LLM_MAX_INPUT_CHARS);
+    $body = $isPaper ? (string) ($item['body'] ?? '') : email_clean_text((string) ($item['body'] ?? ''));
+    $user .= "\n" . ($isPaper ? '초록' : '본문') . ":\n" . text_cut($body, LLM_MAX_INPUT_CHARS);
 
     $key = llm_key($provider);
     $result = $provider === 'gemini'
