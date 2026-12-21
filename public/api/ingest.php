@@ -1,5 +1,5 @@
 <?php
-// Gmail Apps Script (tools/gmail-sync.gs) endpoint. Header X-Ingest-Token: <INGEST_TOKEN>.
+// Gmail IMAP / Apps Script endpoint. Header X-Ingest-Token: <INGEST_TOKEN>.
 // GET: the news sender domains to search Gmail for (edited on the settings page).
 // POST {messages: [{id, subject, from, date, body, link}]}: store emails from those senders.
 require __DIR__ . '/_bootstrap.php';
@@ -12,13 +12,23 @@ if ($token === '' || !hash_equals($token, $given)) {
 
 $senders = news_senders();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    json_out(['senders' => $senders, 'days' => LIST_DAYS]);
+    $config = ['senders' => $senders, 'days' => LIST_DAYS];
+    if (isset($_GET['known'])) {
+        $config['known'] = [];
+        foreach (items_recent($senders) as $id => $item) {
+            if ($item['source'] === 'email' && strpos($id, 'gmail:') === 0) {
+                $config['known'][] = substr($id, 6);
+            }
+        }
+    }
+    json_out($config);
 }
 require_method('POST');
 
 $body = read_json_body();
 $messages = is_array($body['messages'] ?? null) ? $body['messages'] : [];
 
+$dates = recent_dates();
 $items = [];
 $skipped = 0;
 foreach (array_slice($messages, 0, 200) as $m) {
@@ -37,6 +47,10 @@ foreach (array_slice($messages, 0, 200) as $m) {
     try {
         $date = kst_date($sentAt);
     } catch (Exception $e) {
+        continue;
+    }
+    if (!in_array($date, $dates, true)) {
+        $skipped++;
         continue;
     }
     $items[] = [

@@ -26,7 +26,11 @@ function valid_date(string $date): bool
 function items_merge(array $items): int
 {
     $byDate = [];
+    $dates = recent_dates();
     foreach ($items as $item) {
+        if (!in_array($item['date'], $dates, true)) {
+            continue;
+        }
         $byDate[$item['date']][$item['id']] = $item;
     }
     $added = 0;
@@ -82,7 +86,7 @@ function items_recent(array $senders): array
     $items = [];
     foreach (recent_dates() as $date) {
         foreach (store_read("items/$date", []) as $id => $item) {
-            if ($item['source'] === 'email' && isset($item['sender']) && !sender_allowed($item['sender'], $senders)) {
+            if (!item_allowed($item, $senders)) {
                 continue;
             }
             $items[$id] = $item;
@@ -118,13 +122,18 @@ function items_for_date(string $date): array
     return valid_date($date) ? array_values(store_read("items/$date", [])) : [];
 }
 
+function item_allowed(array $item, array $senders): bool
+{
+    return $item['source'] === 'arxiv' || sender_allowed($item['sender'] ?? '', $senders);
+}
+
 function item_find(string $id, string $date): ?array
 {
-    if (!valid_date($date)) {
+    if (!in_array($date, recent_dates(), true)) {
         return null;
     }
     $items = store_read("items/$date", []);
-    return $items[$id] ?? null;
+    return isset($items[$id]) && item_allowed($items[$id], news_senders()) ? $items[$id] : null;
 }
 
 function summary_key(string $id): string

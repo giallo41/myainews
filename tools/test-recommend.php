@@ -70,6 +70,22 @@ check('old clicks still count', $rec['scores']['c']['score'] > 0 && $rec['scores
 $pruned = clicks_prune(['x' => ['clicks' => [$now - 31 * 86400]], 'y' => ['clicks' => [$now - 31 * 86400, $now - 86400]]]);
 check('clicks older than 30 days are dropped', array_keys($pruned) === ['y'] && count($pruned['y']['clicks']) === 1, $pruned);
 
+// Equal clicks and TF-IDF, but robot appeared in more unclicked titles.
+$equal = ['r' => ['robot' => 1], 'l' => ['legal' => 1]];
+$history = [
+    'r' => ['terms' => $equal['r'], 'clicks' => [$now]],
+    'l' => ['terms' => $equal['l'], 'clicks' => [$now]],
+];
+$views = [
+    'ignored' => ['terms' => ['robot'], 'times' => [$now, $now - 3600]],
+    'expired' => ['terms' => ['legal'], 'times' => [$now - 31 * 86400]],
+];
+$views = recent_views($views);
+check('expired views removed', array_keys($views) === ['ignored']);
+$rank = recommend($equal, $history, $views);
+check('higher keyword CTR wins a tie', $rank['scores']['l']['score'] > $rank['scores']['r']['score']);
+check('missing impressions count at least the clicks', keyword_rates([], $history)['legal'] === 2 / 3);
+
 // Sender domains
 check('sender domain', sender_domain('"TLDR AI" <dan@tldrnewsletter.com>') === 'tldrnewsletter.com');
 check('sender domain without name', sender_domain('news@mail.deeplearning.ai') === 'mail.deeplearning.ai');
