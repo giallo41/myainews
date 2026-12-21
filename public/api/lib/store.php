@@ -46,7 +46,7 @@ function store_write(string $name, $data): void
 {
     $file = store_path($name);
     ensure_dir(dirname($file));
-    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
     if (file_put_contents($tmp, STORE_GUARD . "\n" . $json) === false || !rename($tmp, $file)) {
         @unlink($tmp);
