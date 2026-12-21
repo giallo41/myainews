@@ -32,5 +32,6 @@ json_out([
     'clickedItems' => $rec['clickedItems'],
     'clicks' => $rec['clicks'],
     'days' => CLICK_WINDOW_DAYS,
+    'hasViews' => (bool) recent_views(store_read('views', [])),
     'opened' => array_slice($opened, 0, 50),
 ]);

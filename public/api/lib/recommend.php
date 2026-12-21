@@ -188,6 +188,70 @@ function click_record(array $item): bool
 function clicks_reset(): void
 {
     store_write('clicks', []);
+    store_write('views', []);
+}
+
+/** Keep only the timestamps and keywords of titles seen in the last 30 days. */
+function recent_views(array $views): array
+{
+    $cutoff = time() - CLICK_WINDOW_DAYS * 86400;
+    foreach ($views as $id => $view) {
+        $times = array_values(array_filter($view['times'], function ($t) use ($cutoff) {
+            return $t >= $cutoff;
+        }));
+        if ($times) {
+            $views[$id]['times'] = $times;
+        } else {
+            unset($views[$id]);
+        }
+    }
+    return $views;
+}
+
+function record_views(array $items): int
+{
+    $added = 0;
+    store_update('views', function ($views) use ($items, &$added) {
+        $views = recent_views($views);
+        $now = time();
+        foreach ($items as $item) {
+            $id = $item['id'];
+            if (!isset($views[$id])) {
+                $views[$id] = [
+                    'terms' => array_slice(array_keys(item_terms($item)), 0, TERMS_PER_DOC),
+                    'times' => [],
+                ];
+            }
+            $times = $views[$id]['times'];
+            if (!$times || $now - max($times) >= CLICK_REPEAT_SECONDS) {
+                $views[$id]['times'][] = $now;
+                $added++;
+            }
+        }
+        return $views;
+    });
+    return $added;
+}
+
+/** A click implies a view even when the browser missed the impression. */
+function keyword_rates(array $views, array $clicks): array
+{
+    $seen = $opened = [];
+    foreach ($views + $clicks as $id => $entry) {
+        $hits = count($clicks[$id]['clicks'] ?? []);
+        $viewsCount = max($hits, count($entry['times'] ?? []));
+        $terms = isset($views[$id]) ? $entry['terms'] : array_keys($entry['terms']);
+        foreach ($terms as $term) {
+            $seen[$term] = ($seen[$term] ?? 0) + $viewsCount;
+            $opened[$term] = ($opened[$term] ?? 0) + $hits;
+        }
+    }
+    $rates = [];
+    foreach ($opened as $term => $hits) {
+        // Beta(1, 1) smoothing limits the effect of a single impression.
+        $rates[$term] = ($hits + 1) / ($seen[$term] + 2);
+    }
+    return $rates;
 }
 
 /** recommend() for the current 7-day list (items_recent()). */
@@ -201,7 +265,7 @@ function recommend_recent(array $items, array $clicks): array
             }
         }
     }
-    return recommend($itemTerms, $clicks);
+    return recommend($itemTerms, $clicks, recent_views(store_read('views', [])));
 }
 
 /** Sublinear TF-IDF, L2-normalised. */
@@ -230,7 +294,7 @@ function tfidf_vector(array $counts, array $idf): array
  * $itemTerms: id => term counts for the listed items.
  * Returns [scores: id => {score, terms: top matching terms}, profile: [{term, weight}], clickedItems, clicks].
  */
-function recommend(array $itemTerms, array $clicks): array
+function recommend(array $itemTerms, array $clicks, array $views = []): array
 {
     // Documents for IDF: the listed items plus clicked items no longer listed.
     $docs = $itemTerms;
@@ -258,6 +322,13 @@ function recommend(array $itemTerms, array $clicks): array
         $totalClicks += count($entry['clicks']);
         foreach (tfidf_vector($docs[$id], $idf) as $term => $w) {
             $profile[$term] = ($profile[$term] ?? 0.0) + $weight * $w;
+        }
+    }
+    if ($views) {
+        foreach (keyword_rates($views, $clicks) as $term => $rate) {
+            if (isset($profile[$term])) {
+                $profile[$term] *= 1 + $rate;
+            }
         }
     }
     arsort($profile);

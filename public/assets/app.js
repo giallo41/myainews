@@ -220,6 +220,49 @@
     return item.authors.slice(0, 3).join(', ') + more;
   }
 
+  // Observe titles only while the list can be seen. The server also deduplicates across tabs.
+  const seenAt = new Map();
+  const pending = new Map();
+  let flushTimer;
+  function flushViews() {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+    const rows = Array.from(pending.values());
+    pending.clear();
+    for (let i = 0; i < rows.length; i += 100) {
+      const items = rows.slice(i, i + 100);
+      api('views.php', { method: 'POST', body: { items }, keepalive: true })
+        .catch(() => items.forEach(({ id }) => seenAt.delete(id)));
+    }
+  }
+
+  const mobile = window.matchMedia('(max-width: 860px)');
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    if (document.hidden || el.appView.hidden || (mobile.matches && !el.detail.hidden)) return;
+    const now = Date.now();
+    for (const entry of entries) {
+      if (!entry.target.isConnected || entry.intersectionRatio < 0.5) continue;
+      const { id, date } = entry.target.dataset;
+      if (now - (seenAt.get(id) || 0) < 30 * 60 * 1000) continue;
+      seenAt.set(id, now);
+      pending.set(id, { id, date });
+    }
+    if (pending.size && !flushTimer) flushTimer = setTimeout(flushViews, 400);
+  }, { threshold: 0.5 }) : null;
+
+  function observeTitles() {
+    if (!observer) return;
+    observer.disconnect();
+    if (!document.hidden && !(mobile.matches && !el.detail.hidden)) {
+      el.list.querySelectorAll('.news-title').forEach((title) => observer.observe(title));
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushViews();
+    observeTitles();
+  });
+  mobile.addEventListener('change', observeTitles);
+
   function renderList() {
     const items = visibleItems();
     const counts = { all: state.items.length, email: 0, arxiv: 0 };
@@ -254,11 +297,12 @@
           'aria-current': item.id === state.selectedId ? 'true' : null,
           onclick: () => openItem(item),
         }, [
-          h('span', { class: 'news-title', text: item.title }),
+          h('span', { class: 'news-title', 'data-id': item.id, 'data-date': item.date, text: item.title }),
           h('span', { class: 'news-meta' }, meta),
         ]),
       ]);
     }));
+    observeTitles();
   }
 
   // ---------- detail panel ----------
@@ -463,7 +507,7 @@
 
   function renderInterestsCard(data) {
     el.interestsSummary.textContent = data.clicks
-      ? `최근 ${data.days}일 동안 ${data.clickedItems}개 항목을 ${data.clicks}번 열었습니다. 이 키워드와 TF-IDF로 비슷한 항목을 추천합니다.`
+      ? `최근 ${data.days}일 동안 ${data.clickedItems}개 항목을 ${data.clicks}번 열었습니다. 제목과 본문의 TF-IDF 유사도와 화면에 보인 항목의 키워드별 클릭률을 반영합니다.`
       : '아직 클릭 기록이 없습니다. 목록에서 항목을 열면 쌓입니다.';
     el.interestsKeywords.replaceChildren(...data.keywords.map((k) => h('li', { text: k.term, title: '가중치 ' + k.weight })));
     el.interestsOpened.replaceChildren(...data.opened.map((o) => h('li', {}, [
@@ -471,7 +515,7 @@
       h('span', { text: ' ' + o.title }),
       h('span', { class: 'hint', text: ` · ${o.clicks}회 · ${timeAgo(o.lastAt)}` }),
     ])));
-    el.interestsReset.disabled = !data.clicks;
+    el.interestsReset.disabled = !data.clicks && !data.hasViews;
   }
 
   async function loadInterestsCard(options) {
@@ -596,7 +640,9 @@
   });
 
   el.interestsReset.addEventListener('click', async () => {
-    if (!window.confirm('최근 30일 클릭 기록을 모두 지울까요? 추천이 처음부터 다시 시작됩니다.')) return;
+    if (!window.confirm('최근 30일 노출·클릭 기록을 모두 지울까요? 추천이 처음부터 다시 시작됩니다.')) return;
+    pending.clear();
+    seenAt.clear();
     el.interestsReset.disabled = true;
     await loadInterestsCard({ method: 'POST', body: { reset: true } });
     state.loaded = false;

@@ -60,13 +60,14 @@ check "senders need token" 'Unauthorized' "$BASE/api/ingest.php"
 check "ingest email" '"added":1' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
   -d "{\"messages\":[{\"id\":\"abc123\",\"subject\":\"TLDR AI agents\",\"from\":\"TLDR AI <dan@tldrnewsletter.com>\",\"date\":\"$NOW\",\"body\":\"OpenAI released a new model. <https://t.example/x>\",\"link\":\"https://mail.google.com/mail/u/0/#all/abc123\"}]}" \
   "$BASE/api/ingest.php"
+check "IMAP skips known IDs" '"known":["abc123"]' -H 'X-Ingest-Token: test-token' "$BASE/api/ingest.php?known=1"
 check "ingest is idempotent" '"added":0' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
   -d "{\"messages\":[{\"id\":\"abc123\",\"subject\":\"TLDR AI agents\",\"from\":\"TLDR AI <dan@tldrnewsletter.com>\",\"date\":\"$NOW\",\"body\":\"x\"}]}" \
   "$BASE/api/ingest.php"
 check "ingest skips other senders" '"added":0,"skipped":1' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
   -d "{\"messages\":[{\"id\":\"spam1\",\"subject\":\"Sale\",\"from\":\"Shop <deals@notdeeplearning.ai>\",\"date\":\"$NOW\",\"body\":\"x\"}]}" \
   "$BASE/api/ingest.php"
-check "ingest accepts sender subdomains" '"added":2' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
+check "ingest accepts sender subdomains and skips expired mail" '"added":1,"skipped":1' -H 'X-Ingest-Token: test-token' "${JSON[@]}" \
   -d "{\"messages\":[{\"id\":\"dlai1\",\"subject\":\"The Batch: robot agents\",\"from\":\"The Batch <thebatch@mail.deeplearning.ai>\",\"date\":\"$NOW\",\"body\":\"Robot agents learn manipulation.\"},{\"id\":\"old1\",\"subject\":\"Old issue\",\"from\":\"x@substack.com\",\"date\":\"$OLD\",\"body\":\"old\"}]}" \
   "$BASE/api/ingest.php"
 check "news lists email" '"sourceName":"TLDR AI"' -b "$JAR" "$BASE/api/news.php"
@@ -80,6 +81,10 @@ fi
 check "news: no interests yet" '"interests":{"keywords":[],"clickedItems":0,"clicks":0,"days":30}' -b "$JAR" "$BASE/api/news.php"
 check "data file is not served" '404' -o /dev/null -w '%{http_code}' "$BASE/data/items/$DAY.php"
 check "config prints nothing" 'size=0' -o /dev/null -w 'size=%{size_download}' "$BASE/api/config.php"
+VIEWS="{\"items\":[{\"id\":\"gmail:abc123\",\"date\":\"$DAY\"},{\"id\":\"gmail:unknown\",\"date\":\"$DAY\"}]}"
+check "views require login" '로그인이 필요' "${JSON[@]}" -d "$VIEWS" "$BASE/api/views.php"
+check "records only known views" '"added":1' -b "$JAR" "${JSON[@]}" -d "$VIEWS" "$BASE/api/views.php"
+check "same view counted once" '"added":0' -b "$JAR" "${JSON[@]}" -d "$VIEWS" "$BASE/api/views.php"
 check "email detail without links" '"preview":"OpenAI released a new model."' -b "$JAR" "$BASE/api/item.php?id=gmail:abc123&date=$DAY"
 check "email detail has no summary yet" '"summary":null' -b "$JAR" "$BASE/api/item.php?id=gmail:abc123&date=$DAY"
 check "opening an item is a click" '"clickedItems":1,"clicks":1' -b "$JAR" "$BASE/api/interests.php"
@@ -89,6 +94,7 @@ check "similar item is recommended" '"matched":["agent"]' -b "$JAR" "$BASE/api/n
 curl -s -o /dev/null -b "$JAR" "$BASE/api/item.php?id=gmail:dlai1&date=$DAY&track=0"
 check "track=0 isn't a click" '"clicks":1' -b "$JAR" "$BASE/api/interests.php"
 check "interests reset" '"clicks":0' -b "$JAR" "${JSON[@]}" -d '{"reset":true}' "$BASE/api/interests.php"
+check "reset clears views" '"hasViews":false' -b "$JAR" "$BASE/api/interests.php"
 check "interests need login" '로그인이 필요' "$BASE/api/interests.php"
 check "settings default provider" '"provider":"openai"' -b "$JAR" "$BASE/api/settings.php"
 check "settings default models" '"models":{"openai":"gpt-4o-mini","gemini":"gemini-2.5-flash"}' -b "$JAR" "$BASE/api/settings.php"
@@ -106,6 +112,7 @@ if printf '%s' "$news" | grep -qF '"The Batch: robot agents"'; then
 else
   echo "PASS  news hides senders removed from the list"
 fi
+check "removed sender detail hidden" '찾을 수 없습니다' -b "$JAR" "$BASE/api/item.php?id=gmail:dlai1&date=$DAY"
 check "settings save" '"models":{"openai":"gpt-test-model","gemini":"gemini-test-model"}' -b "$JAR" "${JSON[@]}" -d '{"provider":"openai","models":{"openai":"gpt-test-model","gemini":"gemini-test-model"},"prompts":{"paper":"테스트 프롬프트","newsletter":""}}' "$BASE/api/settings.php"
 check "settings keep prompt" '"paper":"테스트 프롬프트"' -b "$JAR" "$BASE/api/settings.php"
 check "settings keep senders when left out" '"senders":["tldrnewsletter.com","example.org"]' -b "$JAR" "$BASE/api/settings.php"

@@ -1,0 +1,44 @@
+name: Gmail IMAP sync
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Test connection only (no message access or upload)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gmail-imap
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sync newsletters
+        env:
+          CHECK_ONLY: ${{ inputs.check_only }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          if [ -z "$GMAIL_APP_PASSWORD" ]; then
+            echo "::notice::Gmail IMAP sync disabled. Set GMAIL_APP_PASSWORD to enable."
+            exit 0
+          fi
+          if [ "$CHECK_ONLY" = true ]; then
+            python3 -I tools/gmail_imap.py --check
+          else
+            python3 -I tools/gmail_imap.py
+          fi
