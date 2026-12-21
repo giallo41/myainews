@@ -6,13 +6,17 @@ declare(strict_types=1);
 const OPENAI_DEFAULT_MODEL = 'gpt-4o-mini';
 
 /** @return array{text:string,model:string} the JSON text and the model that answered */
-function openai_chat_json(string $apiKey, string $model, string $system, string $user): array
+function openai_chat_json(string $apiKey, string $model, string $system, string $user, string $pdf = ''): array
 {
+    $content = $pdf === '' ? $user : [
+        ['type'=>'text', 'text'=>$user],
+        ['type'=>'file', 'file'=>['filename'=>'source.pdf','file_data'=>'data:application/pdf;base64,'.base64_encode($pdf)]],
+    ];
     $payload = json_encode([
         'model' => $model,
         'messages' => [
             ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => $user],
+            ['role' => 'user', 'content' => $content],
         ],
         'response_format' => ['type' => 'json_object'],
     ], JSON_UNESCAPED_UNICODE);

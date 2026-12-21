@@ -1,0 +1,16 @@
+name: Archive retention
+on:
+  schedule:
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove expired archive data
+        env:
+          TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --max-time 45 --retry 2 -X POST \
+            -H "X-Ingest-Token: $TOKEN" 'https://mydimage.com/api/archive.php?cleanup=1' | grep -q '"ok":true'

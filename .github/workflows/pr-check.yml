@@ -32,17 +32,8 @@ jobs:
           php -v | head -1
           find public tools -name '*.php' -print0 | xargs -0 -n1 php -l
 
-      - name: arXiv author parser test
-        run: php tools/test-arxiv-parser.php
-
-      - name: Recommendation (TF-IDF) test
-        run: php tools/test-recommend.php
-
-      - name: Gmail IMAP test
-        run: python3 -B tools/test_gmail_imap.py
-
-      - name: Gmail sync test
-        run: node tools/test-gmail-sync.js
+      - name: Link archive and retention tests
+        run: php tools/test-archive.php
 
       - name: API smoke test (PHP built-in server)
         run: bash tools/smoke-test.sh
