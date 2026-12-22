@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 mkdir -p "$work/public/data" "$work/tools"
 cp -R public/api "$work/public/"
-cp public/index.html "$work/public/"
+cp public/reset.php public/index.html "$work/public/"
 cp -R public/assets "$work/public/"
 cp tools/write-config.php "$work/tools/"
 cd "$work"
@@ -75,5 +75,21 @@ check rotate password.php '"changed":true' -d '{"current":"another-test-pass","p
 check cleanup 'archive.php?cleanup=1' '"ok":true' -H 'X-Ingest-Token: test-token' -d '{}'
 check logout logout.php '"loggedIn":false' -d '{}'
 check private "archive.php?id=$id" '로그인이 필요'
+verifier=$(php -r 'echo hash("sha256","test-reset-code");')
+reset_config() {
+  RECOVERY_VERIFIER="$1:$verifier" APP_PASSWORD=test-pass OPENAI_API_KEY=mock GEMINI_API_KEY=mock INGEST_TOKEN=test-token php tools/write-config.php
+}
+reset_config "$(( $(date +%s) - 3700 ))"
+reset='{"recovery":true,"current":"test-reset-code","password":"changed-after-reset","confirm":"changed-after-reset"}'
+check expired password.php '만료' -d "$reset"
+sleep 1
+reset_config "$(date +%s)"
+check invalid-code password.php '만료' -d "${reset/test-reset-code/not-the-code}"
+check recover password.php '"changed":true' -d "$reset"
+check still-private session.php '"loggedIn":false'
+check replay password.php '만료' -d "$reset"
+check reset-login login.php '"loggedIn":true' -d '{"password":"changed-after-reset"}'
+check restored password.php '"changed":true' -d '{"current":"changed-after-reset","password":"test-pass-again","confirm":"test-pass-again"}'
+check exit logout.php '"loggedIn":false' -d '{}'
 if grep -Ei 'fatal|warning|notice|deprecated' server.log; then exit 1; fi
 if [[ -n "${BROWSER_TEST:-}" ]]; then node "$BROWSER_TEST"; fi

@@ -596,3 +596,8 @@ li::marker {
 #settings [role="status"]:empty {
   display: none;
 }
+
+#reset:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
