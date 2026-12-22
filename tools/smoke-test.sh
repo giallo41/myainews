@@ -13,6 +13,11 @@ APP_PASSWORD=test-pass OPENAI_API_KEY=mock GEMINI_API_KEY=mock INGEST_TOKEN=test
 cat > public/api/lib/http.php <<'PHP'
 <?php
 function http_request($method,$url,$headers,$body,$timeout) {
+    $payload = json_decode($body, true);
+    $instructions = $payload['messages'][0]['content'] ?? $payload['systemInstruction']['parts'][0]['text'];
+    if (is_file(APP_ROOT.'/check-prompt') && (strpos($instructions, 'custom request') === false || strpos($instructions, 'keywords:') === false)) {
+        throw new Exception('Missing prompt or output contract');
+    }
     $summary = json_encode(['title'=>'Research report', 'kind'=>'paper','english'=>'A study of retrieval.','korean'=>'검색 모델을 분석한 연구입니다.','implications'=>['검색 품질을 평가할 필요가 있습니다.'],'actions'=>['검색 정확도를 비교합니다.'],'keywords'=>['retrieval','research']]);
     $result = strpos($url, 'openai.com') !== false
         ? ['choices'=>[['message'=>['content'=>$summary]]]]
@@ -37,10 +42,13 @@ check health health.php '"dataWritable":true'
 check unauthorized archive.php '로그인이 필요'
 check retired ingest.php '종료'
 check protected 'archive.php?cleanup=1' 'Unauthorized' -d '{}'
+check locked password.php '로그인이 필요' -d '{}'
 check login login.php '"loggedIn":true' -d '{"password":"test-pass"}'
 check empty archive.php '"items":[]'
 check invalid archive.php '공개된' -d '{"url":"file:///tmp/a"}'
 check model settings.php 'openai'
+check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'
+touch public/check-prompt
 payload='{"url":"https://example.org/test","text":"A research paper on retrieval systems. This sample is long enough to exercise the full archive path without calling a paid API."}'
 check create archive.php '"cached":false' -d "$payload"
 id=$(php -r 'echo hash("sha256","https://example.org/test");')
@@ -50,6 +58,20 @@ check detail "archive.php?id=$id" '"english":"A study'
 check settings settings.php '"provider":"gemini"' -d '{"provider":"gemini"}'
 check refresh archive.php '"cached":false' -d "${payload%\}},\"refresh\":true}"
 check gemini "archive.php?id=$id" '"model":"gemini'
+rm public/check-prompt
+check restore settings.php '"prompt":"AI 산업' -d '{"provider":"gemini","prompt":""}'
+check saved settings.php '"prompt":"AI 산업'
+curl -fsS -c other -H 'Content-Type: application/json' -d '{"password":"test-pass"}' "$base/login.php" >/dev/null
+check wrong password.php '현재 비밀번호가 올바르지' -d '{"current":"wrong","password":"another-test-pass","confirm":"another-test-pass"}'
+check mismatch password.php '일치하지' -d '{"current":"test-pass","password":"another-test-pass","confirm":"different-test-pass"}'
+check short password.php '12자' -d '{"current":"test-pass","password":"short","confirm":"short"}'
+check change password.php '"changed":true' -d '{"current":"test-pass","password":"another-test-pass","confirm":"another-test-pass"}'
+check retained session.php '"loggedIn":true'
+curl -fsS -b other "$base/session.php" | grep -q '"loggedIn":false'
+check signout logout.php '"loggedIn":false' -d '{}'
+check previous login.php '올바르지' -d '{"password":"test-pass"}'
+check changed login.php '"loggedIn":true' -d '{"password":"another-test-pass"}'
+check rotate password.php '"changed":true' -d '{"current":"another-test-pass","password":"test-pass-again","confirm":"test-pass-again"}'
 check cleanup 'archive.php?cleanup=1' '"ok":true' -H 'X-Ingest-Token: test-token' -d '{}'
 check logout logout.php '"loggedIn":false' -d '{}'
 check private "archive.php?id=$id" '로그인이 필요'

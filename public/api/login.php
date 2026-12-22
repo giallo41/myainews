@@ -1,9 +1,10 @@
 <?php
-// POST {password}: log in with the app password (APP_PASSWORD secret).
+// POST {password}: log in with the app password.
 require __DIR__ . '/_bootstrap.php';
 require_method('POST');
 
-$hash = cfg('app_password_hash');
+$credentials = login_credentials();
+$hash = $credentials['hash'];
 if (!$hash) {
     fail('서버에 앱 비밀번호가 설정되지 않았습니다.', 503);
 }
@@ -15,4 +16,5 @@ if (!password_verify((string) ($body['password'] ?? ''), (string) $hash)) {
 start_session();
 session_regenerate_id(true);
 $_SESSION['auth'] = true;
+$_SESSION['version'] = $credentials['version'];
 json_out(['loggedIn' => true]);

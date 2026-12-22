@@ -50,6 +50,7 @@ async function api(path, body) {
   return data;
 }
 function loginView() {
+  selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
   for (const id of pages) $(id).hidden = true;
@@ -65,6 +66,7 @@ function route() {
     else a.removeAttribute("aria-current");
   }
   if (page === "stats") renderStats();
+  if (page !== "settings") selectSettings("prefs");
 }
 window.addEventListener("hashchange", () => {
   notice();
@@ -289,7 +291,62 @@ async function summarize(input) {
     $("submit").textContent = "요약하기";
   }
 }
+function resultMessage(form, message = "", error = false) {
+  const output = $(form + "-result");
+  output.textContent = message;
+  output.classList.toggle("error", error);
+}
+function selectSettings(id) {
+  for (const tab of document.querySelectorAll(".settings-menu button")) {
+    const panel = tab.getAttribute("aria-controls");
+    $(panel).hidden = id !== panel;
+    tab.setAttribute("aria-pressed", String(id === panel));
+    resultMessage(panel);
+  }
+  if (id !== "security") $("security").reset();
+}
+for (const tab of document.querySelectorAll(".settings-menu button")) {
+  tab.onclick = () => selectSettings(tab.getAttribute("aria-controls"));
+}
+$("security").onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const password = $("new-password").value;
+  const confirm = $("confirm-password").value;
+  if (password !== confirm) {
+    resultMessage("security", "새 비밀번호가 일치하지 않습니다.", true);
+    $("confirm-password").focus();
+    return;
+  }
+  const submit = form.querySelector("button");
+  submit.disabled = true;
+  resultMessage("security", "변경 중…");
+  try {
+    await api("password.php", {
+      current: $("current-password").value,
+      password,
+      confirm,
+    });
+    form.reset();
+    resultMessage(
+      "security",
+      "비밀번호를 변경했습니다. 이 브라우저에서는 로그인이 유지됩니다.",
+    );
+  } catch (e) {
+    if (!state.logged) report(e);
+    else resultMessage("security", e.message, true);
+  } finally {
+    submit.disabled = false;
+  }
+};
+$("prefs").oninput = () => resultMessage("prefs");
+$("security").oninput = () => resultMessage("security");
 function renderSettings(data) {
+  $("prompt").value = data.settings.prompt;
+  $("restore-prompt").onclick = () => {
+    $("prompt").value = data.defaultPrompt;
+    resultMessage("prefs", "설정 저장을 누르면 기본 프롬프트가 적용됩니다.");
+  };
   const selected = data.settings.provider;
   $("model").textContent =
     data.providers[selected].label + " · " + data.settings.models[selected];
@@ -332,6 +389,10 @@ function renderSettings(data) {
 }
 $("prefs").onsubmit = async (e) => {
   e.preventDefault();
+  const provider = new FormData(e.currentTarget).get("provider");
+  const controls = Array.from(e.currentTarget.elements);
+  controls.forEach((control) => (control.disabled = true));
+  resultMessage("prefs", "저장 중…");
   try {
     const models = {
       openai: $("model-openai").value,
@@ -340,12 +401,16 @@ $("prefs").onsubmit = async (e) => {
     renderSettings(
       await api("settings.php", {
         models,
-        provider: new FormData(e.target).get("provider"),
+        prompt: $("prompt").value,
+        provider,
       }),
     );
-    notice("모델 설정을 저장했습니다.");
+    resultMessage("prefs", "모델과 요약 프롬프트를 저장했습니다.");
   } catch (e) {
-    report(e);
+    if (!state.logged) report(e);
+    else resultMessage("prefs", e.message, true);
+  } finally {
+    controls.forEach((control) => (control.disabled = false));
   }
 };
 function renderStats() {

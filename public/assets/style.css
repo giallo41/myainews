@@ -539,3 +539,60 @@ li::marker {
     --tint: #233f35;
   }
 }
+.settings-menu {
+  display: flex;
+  max-width: 640px;
+  margin: 24px auto 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px;
+}
+.settings-menu button {
+  flex: 1;
+  padding: 10px 4px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.settings-menu button[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--tint);
+}
+#settings .narrow {
+  margin: 0 auto;
+}
+.prompt-field {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+#restore-prompt {
+  color: var(--green);
+  font-size: 14px;
+}
+.prompt-field label,
+#security label {
+  font-weight: 600;
+}
+#prompt {
+  resize: vertical;
+  line-height: 1.7;
+  font-size: 15px;
+}
+#security label,
+#password-help {
+  margin-bottom: -10px;
+}
+#password-help {
+  margin: -12px 0 0;
+}
+#settings [role="status"] {
+  color: var(--green);
+  font-weight: 600;
+}
+#settings [role="status"].error {
+  color: #c74b39;
+}
+#settings [role="status"]:empty {
+  display: none;
+}
