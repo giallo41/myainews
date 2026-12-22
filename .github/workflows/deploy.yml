@@ -42,6 +42,7 @@ jobs:
 
       - name: Write server config (api/config.php)
         env:
+          RECOVERY_VERIFIER: ${{ secrets.RECOVERY_VERIFIER }}
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
