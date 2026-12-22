@@ -1,0 +1,46 @@
+<?php
+require __DIR__.'/../public/api/_bootstrap.php';
+require __DIR__.'/../public/api/lib/organizer.php';
+require __DIR__.'/../public/api/lib/dashboard.php';
+
+function expect_desk($v, $msg) {
+    if (!$v) throw new RuntimeException($msg);
+    echo "PASS $msg\n";
+}
+$events = agenda_days(<<<ICS
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:meeting
+DTSTART:20261221T153000Z
+DTEND:20261221T163000Z
+RRULE:FREQ=DAILY;COUNT=3
+SUMMARY:Midnight
+END:VEVENT
+BEGIN:VEVENT
+UID:day
+DTSTART;VALUE=DATE:20261223
+DTEND;VALUE=DATE:20261224
+SUMMARY:All day
+END:VEVENT
+BEGIN:VEVENT
+UID:skip
+DTSTART:20261222T123000Z
+DTEND:20261222T133000Z
+STATUS:CANCELLED
+SUMMARY:Cancelled
+END:VEVENT
+END:VCALENDAR
+ICS,new DateTimeImmutable('2026-12-22'));
+expect_desk(count($events['2026-12-22'])===1 && $events['2026-12-22'][0]['time']==='00:30','KST and cancellation');
+expect_desk(count($events['2026-12-23'])===2 && in_array('',array_column($events['2026-12-23'],'time'),true),'recurring and all-day');
+expect_desk(!calendar_address('personal','https://calendar.google.com.example.com/anything'),'reject other hosts');
+$input=['action'=>'save','kind'=>'fixed','amount'=>32000,'months'=>3,'title'=>'월 정액','date'=>'2026-12-31','category'=>'구독'];
+$rows=desk_change([],$input);
+$id=array_key_first($rows);
+$rows=desk_change($rows,['id'=>$id,'amount'=>10000]+$input);
+expect_desk(count($rows)===1 && $rows[$id]['amount']===10000,'edit');
+expect_desk(!desk_change($rows,['action'=>'delete','id'=>$id]),'delete');
+foreach ([['months'=>0],['amount'=>0],['date'=>'2026-02-29'],['amount'=>1.5]] as $invalid) {
+    try {desk_change([],$invalid+$input);throw new Exception('invalid input');} catch(InvalidArgumentException $e){}
+}

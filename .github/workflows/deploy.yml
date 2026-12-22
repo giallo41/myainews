@@ -23,6 +23,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install calendar parser
+        run: |
+          composer install --prefer-dist --no-dev --no-plugins --no-scripts --no-interaction --optimize-autoloader
+          printf 'Require all denied\n' > public/api/vendor/.htaccess
+
       - name: Check secrets
         run: |
           missing=""
@@ -143,3 +148,20 @@ jobs:
               ;;
           esac
           echo "OK: app is live at $SITE_URL"
+
+      - name: Configure calendar feeds over HTTPS
+        env:
+          CALENDAR_FEEDS: ${{ secrets.CALENDAR_FEEDS }}
+          TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          if [ -n "$CALENDAR_FEEDS" ]; then
+            printf '%s' "$CALENDAR_FEEDS" | curl --fail --silent --show-error --max-time 75 \
+              -H "X-Ingest-Token: $TOKEN" -H 'Content-Type: application/json' --data-binary @- \
+              https://mydimage.com/api/calendar-defaults.php | python3 -c '
+          import json,sys
+          result=json.load(sys.stdin)
+          if result.get("ok") is not True: sys.exit(1)
+          for key in ("work","personal","qt","nasdaq","usd","eur"):
+              print(key,"available" if result["sources"][key] else "unavailable")
+          '
+          fi

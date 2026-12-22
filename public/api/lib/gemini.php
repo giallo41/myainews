@@ -8,11 +8,12 @@ const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 /** @return array{text:string,model:string} the JSON text and the model that answered */
-function gemini_generate_json(string $apiKey, string $model, string $system, string $user, string $pdf = ''): array
+function gemini_generate_json(string $apiKey, string $model, string $system, string $user, string $pdf = '', string $image = ''): array
 {
     $name = preg_replace('#^models/#', '', $model);
     $parts = [['text'=>$user]];
     if ($pdf !== '') $parts[] = ['inlineData'=>['mimeType'=>'application/pdf','data'=>base64_encode($pdf)]];
+    if ($image !== '') $parts[] = ['inlineData'=>['mimeType'=>'image/jpeg','data'=>base64_encode($image)]];
     $payload = json_encode([
         'systemInstruction' => ['parts' => [['text' => $system]]],
         'contents' => [['role' => 'user', 'parts' => $parts]],

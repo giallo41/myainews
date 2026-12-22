@@ -5,24 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>AI News · 읽기 아카이브</title>
-    <link rel="stylesheet" href="assets/style.css?v=4">
-    <script src="assets/app.js?v=4" defer></script>
+    <title>Noah · 개인 대시보드</title>
+    <link rel="stylesheet" href="assets/style.css?v=5">
+    <script src="assets/app.js?v=5" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=5">
+    <script src="assets/ledger.js?v=5" defer></script>
+    <script src="assets/desk.js?v=5" defer></script>
   </head>
   <body>
     <header>
       <div class="bar">
         <h1>
-          <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
-            <rect width="36" height="36" rx="10" fill="#12654e" />
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="10" fill="#12654e" />
             <path
-              d="M8 10Q14 9 18 13Q22 9 28 10V25Q22 24 18 27Q14 24 8 25Z"
-              fill="#d2f3ce"
-            />
-            <path d="M18 13V27" stroke="#12654e" stroke-width="2" /></svg
-          >AI News
+              d="M8 23V9L24 23V9"
+              stroke="#def1cf"
+              stroke-width="3.6"
+              fill="none"
+              stroke-linejoin="round"
+            /></svg
+          >Noah
         </h1>
         <nav hidden>
+          <a href="#home">대시보드</a>
+          <a href="#ledger">가계부</a>
           <a href="#news">뉴스</a>
           <a href="#stats">키워드 통계</a>
           <a href="#settings">설정</a>
@@ -32,7 +39,7 @@
     </header>
     <main>
       <form id="login" class="card narrow" hidden>
-        <h2>내 아카이브 로그인</h2>
+        <h2>개인 대시보드 로그인</h2>
         <label for="password">비밀번호</label>
         <input
           type="password"
@@ -84,6 +91,304 @@
         <small id="model"></small>
       </form>
       <p id="notice" role="status"></p>
+      <section id="home" class="desk" hidden aria-label="대시보드">
+        <div class="desk-heading row">
+          <div>
+            <p class="eyebrow" id="date-label"></p>
+            <h2>오늘의 대시보드</h2>
+          </div>
+          <button class="outline" type="button" id="refresh">↻ 새로고침</button>
+        </div>
+        <div id="markets" class="card"></div>
+        <div class="panels">
+          <div>
+            <section class="card panel">
+              <div class="row">
+                <h3 data-icon="calendar">일정</h3>
+                <a
+                  href="https://calendar.google.com/"
+                  target="_blank"
+                  rel="noopener"
+                  >캘린더 ↗</a
+                >
+              </div>
+              <div id="agenda"></div>
+              <div id="feed-alert"></div>
+            </section>
+            <section class="card panel">
+              <div class="row">
+                <h3 data-icon="check">오늘 할 일</h3>
+                <a
+                  href="https://ast-plan.teia.kr/#/todo"
+                  target="_blank"
+                  rel="noopener"
+                  >AST 플래너 ↗</a
+                >
+              </div>
+              <p id="progress"></p>
+              <div class="meter"><span id="done"></span></div>
+              <div id="tasks"></div>
+              <form id="task-form" class="row">
+                <textarea
+                  id="task-input"
+                  aria-label="오늘 할 일"
+                  rows="1"
+                  placeholder="한 줄에 한 가지씩 입력"
+                  required
+                  maxlength="6000"
+                ></textarea>
+                <button type="submit" class="outline">추가</button>
+              </form>
+            </section>
+          </div>
+          <div>
+            <section class="card panel money">
+              <div class="row">
+                <h3 data-icon="wallet">이번 달 지출</h3>
+                <a href="#ledger">가계부 →</a>
+              </div>
+              <strong id="spent"></strong>
+              <div id="top-expenses"></div>
+              <button type="button" class="outline" id="quick-expense">
+                ＋ 지출 기록
+              </button>
+            </section>
+            <section class="card panel">
+              <div class="row">
+                <h3 data-icon="news">최근 뉴스·논문</h3>
+                <a href="#news">전체 보기 →</a>
+              </div>
+              <div id="recent"></div>
+            </section>
+          </div>
+          <div>
+            <section class="card panel scripture">
+              <div class="row">
+                <h3 data-icon="sun">오늘의 묵상</h3>
+                <a
+                  id="bible"
+                  target="_blank"
+                  rel="noopener"
+                  href="https://bibleqt.org/"
+                  >BibleQT ↗</a
+                >
+              </div>
+              <div id="qt"></div>
+              <svg
+                viewBox="0 0 400 76"
+                aria-hidden="true"
+                preserveAspectRatio="none"
+              >
+                <circle cx="286" cy="39" r="29" fill="#f5ce87" />
+                <path
+                  d="M0 53 Q80 4 157 37T290 44T400 28V76H0"
+                  fill="#d9e0c8"
+                />
+                <path d="M0 43 Q87 32 180 60T400 37V76H0" fill="#a8c5ae" />
+                <path d="M167 76 Q302 39 400 52V76" fill="#6fa08c" />
+              </svg>
+            </section>
+            <section class="card panel">
+              <div class="row">
+                <h3 data-icon="note">오늘의 노트</h3>
+                <a
+                  href="https://www.notion.so/"
+                  target="_blank"
+                  rel="noopener"
+                  id="notion"
+                  >Notion ↗</a
+                >
+              </div>
+              <form id="daily">
+                <input
+                  type="date"
+                  id="note-day"
+                  aria-label="노트 날짜"
+                  required>
+                <label for="gratitude">감사</label>
+                <textarea
+                  rows="2"
+                  id="gratitude"
+                  placeholder="오늘 감사한 일"
+                  maxlength="8000"
+                ></textarea>
+                <label for="work-note">업무</label>
+                <textarea
+                  rows="3"
+                  id="work-note"
+                  placeholder="기억할 일과 아이디어"
+                  maxlength="8000"
+                ></textarea>
+                <div class="row">
+                  <small id="note-status" role="status"></small
+                  ><button class="primary" type="submit">노트 저장</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="ledger" class="desk" hidden aria-label="가계부">
+        <div class="desk-heading row">
+          <h2>가계부</h2>
+          <div class="row month-picker">
+            <button type="button" id="prev" aria-label="이전 달">‹</button>
+            <input
+              type="month"
+              id="month"
+              aria-label="조회할 달"
+              min="2000-01"
+              max="2099-12">
+            <button type="button" id="next" aria-label="다음 달">›</button>
+          </div>
+          <button type="button" class="primary" id="new-record">
+            ＋ 내역 추가
+          </button>
+        </div>
+        <div id="totals" class="card"></div>
+        <div class="reports">
+          <section class="card panel">
+            <div class="row">
+              <h3 data-icon="chart">카테고리별 지출</h3>
+              <small>월 합계</small>
+            </div>
+            <div id="categories"></div>
+          </section>
+          <section class="card panel">
+            <div class="row">
+              <h3 data-icon="pie">전체 자산</h3>
+              <button class="outline" type="button" id="new-asset">
+                ＋ 자산
+              </button>
+            </div>
+            <div id="allocation"></div>
+          </section>
+        </div>
+        <section class="card panel history-chart">
+          <div class="row">
+            <h3 data-icon="chart">6개월 흐름</h3>
+            <small>선택한 달까지 · 고정비 포함</small>
+          </div>
+          <div id="cashflow"></div>
+        </section>
+        <section class="card panel">
+          <div id="ledger-tabs" role="group" aria-label="가계부 관리">
+            <button type="button" data-tab="history" aria-pressed="true">
+              월별 내역
+            </button>
+            <button type="button" data-tab="fixed" aria-pressed="false">
+              고정 지출 관리
+            </button>
+            <button type="button" data-tab="asset" aria-pressed="false">
+              자산 관리
+            </button>
+          </div>
+          <div class="row" id="history-controls">
+            <select id="filter-type" aria-label="수입 지출 필터">
+              <option value="">전체</option>
+              <option value="expense">지출</option>
+              <option value="income">수입</option></select
+            ><input
+              type="search"
+              id="find-record"
+              placeholder="내역·카테고리 검색"
+              aria-label="가계부 검색">
+          </div>
+          <div id="records"></div>
+        </section>
+      </section>
+      <dialog id="editor" aria-labelledby="editor-title">
+        <form id="record-form">
+          <div class="row">
+            <h2 id="editor-title">내역 추가</h2>
+            <button type="button" id="close-editor" aria-label="닫기">×</button>
+          </div>
+          <label for="record-kind">유형</label>
+          <select id="record-kind">
+            <option value="expense">지출</option>
+            <option value="income">수입</option>
+            <option value="fixed">매월 고정 지출</option>
+            <option value="asset">보유 자산</option>
+          </select>
+          <div id="scan">
+            <p>
+              사진을 선택하면 설정한 AI 서비스로 전송합니다. 인식 결과를 확인한
+              뒤 저장하세요.
+            </p>
+            <div class="row">
+              <button type="button" id="shoot" class="outline">
+                영수증 촬영</button
+              ><button type="button" id="choose" class="outline">
+                사진 선택
+              </button>
+            </div>
+            <input
+              type="file"
+              hidden
+              id="camera"
+              accept="image/*"
+              capture="environment"
+              aria-label="영수증 촬영">
+            <input
+              type="file"
+              hidden
+              id="photo"
+              accept="image/*"
+              aria-label="영수증 파일">
+            <p id="ocr-status" role="status"></p>
+          </div>
+          <label for="record-day" id="day-label">날짜</label
+          ><input
+            type="date"
+            id="record-day"
+            min="2000-01-01"
+            max="2099-12-31"
+            required>
+          <div id="repeat" hidden>
+            <label for="months">반복 개월 수</label
+            ><input
+              type="number"
+              id="months"
+              min="1"
+              max="600"
+              value="12"
+              required><small
+              >시작일부터 매월 같은 날에 반영합니다. 해당 날짜가 없으면 말일에
+              반영합니다. 수정과 삭제는 모든 회차에 적용됩니다.</small
+            >
+          </div>
+          <label for="record-title">내역</label
+          ><input
+            type="text"
+            id="record-title"
+            required
+            maxlength="100"
+            placeholder="상호명 또는 항목명">
+          <label for="record-category">카테고리</label
+          ><input
+            type="text"
+            id="record-category"
+            list="suggestions"
+            required
+            maxlength="32"
+            placeholder="목록 선택 또는 직접 입력"><datalist id="suggestions"></datalist>
+          <label for="record-amount" id="amount-label">금액 (원)</label
+          ><input
+            type="number"
+            inputmode="numeric"
+            id="record-amount"
+            min="1"
+            max="9999999999999"
+            required>
+          <p role="alert" id="record-error"></p>
+          <div class="row">
+            <button type="button" id="remove-record">삭제</button
+            ><button class="primary" type="submit" id="save-record">
+              저장
+            </button>
+          </div>
+        </form>
+      </dialog>
       <section id="news" hidden aria-label="뉴스">
         <aside class="card">
           <div class="row">
@@ -130,8 +435,19 @@
       </section>
       <section id="settings" hidden>
         <div class="settings-menu" role="group" aria-label="설정 메뉴">
-          <button type="button" aria-controls="prefs" aria-pressed="true">모델·프롬프트</button>
-          <button type="button" aria-controls="security" aria-pressed="false">비밀번호 변경</button>
+          <button type="button" aria-controls="prefs" aria-pressed="true">
+            모델·프롬프트
+          </button>
+          <button
+            type="button"
+            aria-controls="connections"
+            aria-pressed="false"
+          >
+            외부 연결
+          </button>
+          <button type="button" aria-controls="security" aria-pressed="false">
+            비밀번호 변경
+          </button>
         </div>
         <form class="card narrow" id="prefs">
           <h2>요약 모델 설정</h2>
@@ -145,8 +461,16 @@
               <label for="prompt">요약 프롬프트</label>
               <button type="button" id="restore-prompt">기본값 복원</button>
             </div>
-            <textarea id="prompt" rows="9" maxlength="8000" aria-describedby="prompt-help"></textarea>
-            <p id="prompt-help">새 요약과 다시 요약할 때 적용됩니다. 원문에 근거한 영문·한글 요약, 시사점, 적용점과 키워드 형식은 유지됩니다.</p>
+            <textarea
+              id="prompt"
+              rows="9"
+              maxlength="8000"
+              aria-describedby="prompt-help"
+            ></textarea>
+            <p id="prompt-help">
+              새 요약과 다시 요약할 때 적용됩니다. 원문에 근거한 영문·한글 요약,
+              시사점, 적용점과 키워드 형식은 유지됩니다.
+            </p>
           </div>
           <button type="submit" class="primary">설정 저장</button>
           <p id="prefs-result" role="status"></p>
@@ -155,16 +479,66 @@
             저장하지 않습니다.
           </p>
         </form>
+        <form class="card narrow" id="connections" hidden>
+          <h2>외부 연결</h2>
+          <p>iCal 주소는 서버에만 저장됩니다. 빈칸은 현재 연결을 유지합니다.</p>
+          <label for="personal-feed">개인 Google 캘린더</label>
+          <input
+            id="personal-feed"
+            type="password"
+            placeholder="iCal 형식의 비공개 주소"
+            autocomplete="off">
+          <p>
+            Google 캘린더 설정 → 내 캘린더 → 캘린더 통합에서 비공개 주소를
+            복사하세요. 캘린더를 공개할 필요가 없습니다.
+          </p>
+          <label for="work-feed">AST 업무 캘린더</label>
+          <input
+            id="work-feed"
+            type="password"
+            placeholder="AST 일정 피드 주소"
+            autocomplete="off">
+          <label for="notion-link">Notion 노트 바로가기</label>
+          <input
+            id="notion-link"
+            type="url"
+            placeholder="https://www.notion.so/…">
+          <p>
+            노트는 이 사이트에 저장됩니다. Notion 링크는 별도 페이지를 엽니다.
+          </p>
+          <button type="submit" class="primary">연결 저장</button>
+          <p id="connections-result" role="status"></p>
+        </form>
         <form class="card narrow" id="security" hidden>
           <h2>비밀번호 변경</h2>
-          <p>이 사이트의 로그인 비밀번호를 변경합니다. 다른 기기에서는 다시 로그인해야 합니다.</p>
+          <p>
+            이 사이트의 로그인 비밀번호를 변경합니다. 다른 기기에서는 다시
+            로그인해야 합니다.
+          </p>
           <label for="current-password">현재 비밀번호</label>
-          <input type="password" id="current-password" autocomplete="current-password" required>
+          <input
+            type="password"
+            id="current-password"
+            autocomplete="current-password"
+            required>
           <label for="new-password">새 비밀번호</label>
-          <input type="password" id="new-password" autocomplete="new-password" minlength="12" aria-describedby="password-help" required>
-          <p id="password-help">12자 이상, 최대 72바이트입니다. 한글 한 글자는 보통 3바이트입니다.</p>
+          <input
+            type="password"
+            id="new-password"
+            autocomplete="new-password"
+            minlength="12"
+            aria-describedby="password-help"
+            required>
+          <p id="password-help">
+            12자 이상, 최대 72바이트입니다. 한글 한 글자는 보통 3바이트입니다.
+          </p>
           <label for="confirm-password">새 비밀번호 확인</label>
-          <input type="password" id="confirm-password" autocomplete="new-password" minlength="12" required>
+          <input
+            type="password"
+            id="confirm-password"
+            autocomplete="new-password"
+            minlength="12"
+            required>
           <button type="submit" class="primary">비밀번호 변경</button>
           <p id="security-result" role="status"></p>
         </form>

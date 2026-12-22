@@ -1,0 +1,12 @@
+{
+  "name": "mydimage/dashboard",
+  "require": {
+    "php": "^8.2",
+    "sabre/vobject": "^4.5"
+  },
+  "config": {
+    "platform": {"php": "8.2.30"},
+    "vendor-dir": "public/api/vendor",
+    "allow-plugins": false
+  }
+}
