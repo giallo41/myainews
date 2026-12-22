@@ -1,5 +1,5 @@
 <?php
-// Shared setup for every API endpoint. Requires PHP 7.4+.
+// Shared setup for every API endpoint. Requires PHP 8.2+.
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));

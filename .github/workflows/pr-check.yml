@@ -11,6 +11,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install calendar parser
+        run: |
+          composer install --prefer-dist --no-dev --no-plugins --no-scripts --no-interaction --optimize-autoloader
+          printf 'Require all denied\n' > public/api/vendor/.htaccess
+
       - name: Site entry point exists
         run: |
           [ -f public/index.html ] || { echo "::error file=public/index.html::public/index.html is missing (it is the mydimage.com main page)"; exit 1; }
@@ -34,6 +39,11 @@ jobs:
 
       - name: Link archive and retention tests
         run: php tools/test-archive.php
+
+      - name: Calendar and ledger tests
+        run: |
+          php tools/test-organizer.php
+          node tools/test-ledger.js
 
       - name: API smoke test (PHP built-in server)
         run: bash tools/smoke-test.sh

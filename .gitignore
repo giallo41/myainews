@@ -10,3 +10,5 @@ public/api/config.php
 public/data/*
 !public/data/.htaccess
 !public/data/index.html
+
+/public/api/vendor/

@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={};
+vm.runInNewContext(fs.readFileSync(__dirname+'/../public/assets/ledger.js','utf8'),ctx);
+const rows=[{kind:'fixed',date:'2023-12-31',amount:100,months:3,category:'집'},
+ {kind:'expense',date:'2024-02-13',amount:210,category:'집'},
+ {kind:'asset',date:'2024-02-14',amount:500},
+ {kind:'income',date:'2024-02-28',amount:400}];
+const feb=ctx.monthly(rows,'2024-02');
+assert.equal(feb.length,3);
+assert.equal(feb[0].displayDate,'2024-02-29');
+assert.equal(ctx.byCategory(feb.filter(r=>r.kind!=='income'))[0][1],310);
+assert.equal(ctx.monthly(rows,'2024-03').length,0);
+assert.equal(ctx.monthly(rows,'2023-12').length,1);
+console.log('Monthly ledger checks passed');

@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const nav = document.querySelector("nav");
-const pages = ["news", "stats", "settings"];
+const pages = ["home", "ledger", "news", "stats", "settings"];
 const state = {
   items: [],
   today: "",
@@ -50,6 +50,7 @@ async function api(path, body) {
   return data;
 }
 function loginView() {
+  $("editor").close();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
@@ -59,7 +60,10 @@ function loginView() {
 }
 function route() {
   if (!state.logged) return;
-  const page = pages.find((id) => location.hash === "#" + id) || "news";
+  const page = pages.find((id) => location.hash === "#" + id) || "home";
+  $("compose").hidden = page !== "news";
+  if (page === "home") renderHome();
+  if (page === "ledger") renderLedger();
   pages.forEach((id) => ($(id).hidden = id !== page));
   for (const a of nav.querySelectorAll("a")) {
     if (a.hash === "#" + page) a.setAttribute("aria-current", "page");
@@ -94,13 +98,14 @@ $("logout").onclick = async () => {
 async function start() {
   state.logged = true;
   $("login").hidden = true;
-  nav.hidden = $("compose").hidden = false;
   notice();
   const [settings, data] = await Promise.all([
     api("settings.php"),
     api("archive.php"),
+    loadDesk(),
   ]);
   if (!state.logged) return;
+  nav.hidden = false;
   renderSettings(settings);
   showArchive(data);
   route();
@@ -558,6 +563,3 @@ $("period").onchange = () => {
   renderStats();
 };
 $("term").oninput = renderStats;
-api("session.php")
-  .then((s) => (s.loggedIn ? start() : loginView()))
-  .catch(report);

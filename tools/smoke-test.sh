@@ -19,6 +19,9 @@ function http_request($method,$url,$headers,$body,$timeout) {
         throw new Exception('Missing prompt or output contract');
     }
     $summary = json_encode(['title'=>'Research report', 'kind'=>'paper','english'=>'A study of retrieval.','korean'=>'검색 모델을 분석한 연구입니다.','implications'=>['검색 품질을 평가할 필요가 있습니다.'],'actions'=>['검색 정확도를 비교합니다.'],'keywords'=>['retrieval','research']]);
+    if (isset($payload['messages'][1]['content'][1]['image_url']) || isset($payload['contents'][0]['parts'][1]['inlineData'])) {
+        $summary=json_encode(['amount'=>17300,'title'=>'테스트 상점','category'=>'식비','date'=>date('Y-m-d')]);
+    }
     $result = strpos($url, 'openai.com') !== false
         ? ['choices'=>[['message'=>['content'=>$summary]]]]
         : ['candidates'=>[['content'=>['parts'=>[['text'=>$summary]]]]]];
@@ -39,11 +42,20 @@ check(){
   echo "PASS $name"
 }
 check health health.php '"dataWritable":true'
+check desk-protected organizer.php '로그인이 필요'
+check dashboard-protected dashboard.php '로그인이 필요'
+check ocr-protected receipt.php '로그인이 필요' -d '{}'
+check feeds-protected calendar-defaults.php 'Unauthorized' -d '{}'
 check unauthorized archive.php '로그인이 필요'
 check retired ingest.php '종료'
 check protected 'archive.php?cleanup=1' 'Unauthorized' -d '{}'
 check locked password.php '로그인이 필요' -d '{}'
 check login login.php '"loggedIn":true' -d '{"password":"test-pass"}'
+check tasks organizer.php '"kind":"todo"' -d '{"action":"tasks","title":"회의 준비","date":"2025-01-01"}'
+check note organizer.php '테스트' -d '{"action":"save","kind":"note","gratitude":"테스트","date":"2025-01-01"}'
+check invalid-entry organizer.php '금액' -d '{"action":"save","kind":"income","date":"2026-01-01","category":"급여","amount":-1,"title":"test"}'
+check link dashboard.php 'notion.so' -d '{"notion":"https://www.notion.so/notes"}'
+check ocr-image-required receipt.php '사진' -H 'X-Receipt: confirm' -d '{}'
 check empty archive.php '"items":[]'
 check invalid archive.php '공개된' -d '{"url":"file:///tmp/a"}'
 check model settings.php 'openai'

@@ -22,6 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $list = [];
     foreach (array_reverse($records) as $row) {
         $row['available'] = isset($row['summary']);
+        if (count($list) < 4 && $row['available']) {
+            $row['brief'] = text_cut(trim(preg_replace('/\s+/u',' ', $row['summary']['korean'] ?? '')),80);
+        }
         unset($row['summary']);
         $list[] = $row;
     }

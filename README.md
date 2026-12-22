@@ -1,8 +1,17 @@
-# AI News
+# Noah 개인 대시보드
 
 [mydimage.com](https://mydimage.com)에서 직접 고른 뉴스와 논문 링크를 영어·한국어로 요약하고 시사점과 실무 적용 방안을 확인합니다.
 
-## 사용 방법
+## 대시보드 및 가계부
+
+로그인 후 첫 화면은 한국 시간 기준 대시보드입니다. 일정과 시장 데이터, BibleQT를 서버에서 10분간 캐시합니다. 시세는 달러와 유로 각각 1단위당 원화 가치와 나스닥 종합의 최근 조회값입니다. 휴장 및 지연 시 기준 시각을 확인하세요.
+
+- 설정 → 외부 연결에서 Google 캘린더의 비공개 iCal 주소와 AST 업무 캘린더 주소를 변경할 수 있습니다. 업무 피드에 할 일이 포함되지 않아 할 일은 AST 바로가기를 열고 여러 줄을 붙여넣거나 직접 입력합니다.
+- 노트는 날짜별로 감사·업무를 편집해 저장합니다. Notion은 설정에서 본인의 페이지로 연결하는 바로가기입니다.
+- 가계부는 원화 단위로 기록합니다. 고정 지출은 시작일부터 정한 개월 수 동안 매달 한 번씩 계산합니다. 예정분이 포함되며 31일이 없는 달은 말일로 계산합니다. 고정 지출을 편집하면 이전 회차도 바뀝니다. 자산은 월별 손익과 분리된 현재 평가액으로 수동 관리합니다.
+- 영수증을 촬영하거나 고르면 브라우저에서 JPEG로 축소해 설정한 모델에 전송합니다. 이미지가 지원되는 모델을 선택하세요. 사진은 사이트에서 보관하지 않으며 인식 결과를 확인하고 저장해야 등록됩니다.
+
+## 뉴스 사용 방법
 
 1. 로그인하고 설정에서 ChatGPT 또는 Gemini와 모델을 선택합니다. 이전에 저장한 모델 설정은 유지됩니다.
 2. 상단에 공개 HTTP(S) 링크를 넣고 요약하기를 누릅니다. 웹 본문, 텍스트, PDF를 지원합니다. 로그인, 유료 구독, 동적 렌더링으로 원문이 열리지 않으면 본문 직접 입력을 펼쳐 제목과 본문을 붙여넣으세요.
@@ -24,7 +33,7 @@
 
 ## 운영 및 검증
 
-PHP 7.4 이상에서 cURL, DOM, mbstring 및 쓰기 가능한 public/data가 필요합니다. 외부 문서 다운로드는 공개 IPv4와 기본 포트로 제한하고 각 리디렉션 주소를 다시 검사합니다. API는 HTTPS와 로그인을 요구합니다. 메일 수집에 쓰던 INGEST_TOKEN은 만료 정리 요청 인증에만 사용합니다.
+PHP 8.2 이상에서 cURL, DOM, mbstring 및 쓰기 가능한 public/data가 필요합니다. 외부 문서 다운로드는 공개 IPv4와 기본 포트로 제한하고 각 리디렉션 주소를 다시 검사합니다. API는 HTTPS와 로그인을 요구합니다. 의존성은 composer install --no-dev --no-plugins --no-scripts로 설치합니다. INGEST_TOKEN은 만료 정리와 기본 캘린더 등록 요청의 인증에 사용합니다. CALENDAR_FEEDS 저장소 시크릿에는 personal과 work 키를 가진 주소 JSON을 넣습니다. 배포 후 HTTPS로 등록하며 사용자가 설정한 연결이 우선합니다.
 
 GitHub Actions Secrets에 APP_PASSWORD, INGEST_TOKEN, OPENAI_API_KEY 또는 GEMINI_API_KEY를 설정합니다. OPENAI_MODEL, GEMINI_MODEL 변수로 기본 모델을 선택할 수 있습니다. tools/write-config.php가 배포 시 public/api/config.php를 생성합니다. 설정 파일과 데이터는 커밋하지 않습니다.
 
@@ -32,3 +41,5 @@ GitHub Actions Secrets에 APP_PASSWORD, INGEST_TOKEN, OPENAI_API_KEY 또는 GEMI
 
 - php tools/test-archive.php 로 링크·본문·키워드·만료 정책을 검증합니다.
 - bash tools/smoke-test.sh 로 임시 웹 루트와 모의 모델 응답을 사용하여 로그인부터 재요약과 로그아웃까지 검증합니다.
+
+- php tools/test-organizer.php 및 node tools/test-ledger.js 로 일정과 가계부 계산을 검사합니다.
