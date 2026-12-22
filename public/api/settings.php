@@ -3,8 +3,11 @@ require __DIR__ . '/_bootstrap.php';
 require_login();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+        fail('JSON 요청이 필요합니다.', 415);
+    }
     $input = read_json_body();
-    $error = settings_save(array_intersect_key($input, ['provider'=>true,'models'=>true]));
+    $error = settings_save(array_intersect_key($input, ['provider'=>true,'models'=>true,'prompt'=>true]));
     if ($error !== null) {
         fail($error, 422);
     }
@@ -18,6 +21,7 @@ foreach (LLM_PROVIDERS as $id => $info) {
 
 json_out([
     'settings' => settings_get(),
+    'defaultPrompt' => DEFAULT_ARCHIVE_PROMPT,
     'defaults' => settings_defaults()['models'],
     'providers' => $providers,
 ]);

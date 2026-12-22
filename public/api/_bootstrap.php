@@ -120,10 +120,26 @@ function start_session(): void
     session_start();
 }
 
+function initial_credentials(): array
+{
+    // The deployment password is only used until the owner sets a password.
+    return ['hash'=>cfg('app_password_hash'), 'version'=>'initial'];
+}
+
+function login_credentials(): array
+{
+    if (!store_exists('login-password')) return initial_credentials();
+    $stored = store_read('login-password');
+    if (empty($stored['hash']) || empty($stored['version'])) {
+        fail('로그인 설정을 읽지 못했습니다.', 503);
+    }
+    return $stored;
+}
+
 function is_logged_in(): bool
 {
     start_session();
-    return !empty($_SESSION['auth']);
+    return !empty($_SESSION['auth']) && ($_SESSION['version'] ?? 'initial') === login_credentials()['version'];
 }
 
 function require_login(): void

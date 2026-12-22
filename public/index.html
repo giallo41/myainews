@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>AI News · 읽기 아카이브</title>
-    <link rel="stylesheet" href="assets/style.css?v=3">
-    <script src="assets/app.js?v=3" defer></script>
+    <link rel="stylesheet" href="assets/style.css?v=4">
+    <script src="assets/app.js?v=4" defer></script>
   </head>
   <body>
     <header>
@@ -129,6 +129,10 @@
         </div>
       </section>
       <section id="settings" hidden>
+        <div class="settings-menu" role="group" aria-label="설정 메뉴">
+          <button type="button" aria-controls="prefs" aria-pressed="true">모델·프롬프트</button>
+          <button type="button" aria-controls="security" aria-pressed="false">비밀번호 변경</button>
+        </div>
         <form class="card narrow" id="prefs">
           <h2>요약 모델 설정</h2>
           <p>
@@ -136,11 +140,33 @@
             지원하는 모델이 필요합니다.
           </p>
           <div id="choices"></div>
+          <div class="prompt-field">
+            <div class="row">
+              <label for="prompt">요약 프롬프트</label>
+              <button type="button" id="restore-prompt">기본값 복원</button>
+            </div>
+            <textarea id="prompt" rows="9" maxlength="8000" aria-describedby="prompt-help"></textarea>
+            <p id="prompt-help">새 요약과 다시 요약할 때 적용됩니다. 원문에 근거한 영문·한글 요약, 시사점, 적용점과 키워드 형식은 유지됩니다.</p>
+          </div>
           <button type="submit" class="primary">설정 저장</button>
+          <p id="prefs-result" role="status"></p>
           <p>
             요약은 30일, 제목·링크·키워드는 2년간 보관합니다. 원문은 서버에
             저장하지 않습니다.
           </p>
+        </form>
+        <form class="card narrow" id="security" hidden>
+          <h2>비밀번호 변경</h2>
+          <p>이 사이트의 로그인 비밀번호를 변경합니다. 다른 기기에서는 다시 로그인해야 합니다.</p>
+          <label for="current-password">현재 비밀번호</label>
+          <input type="password" id="current-password" autocomplete="current-password" required>
+          <label for="new-password">새 비밀번호</label>
+          <input type="password" id="new-password" autocomplete="new-password" minlength="12" aria-describedby="password-help" required>
+          <p id="password-help">12자 이상, 최대 72바이트입니다. 한글 한 글자는 보통 3바이트입니다.</p>
+          <label for="confirm-password">새 비밀번호 확인</label>
+          <input type="password" id="confirm-password" autocomplete="new-password" minlength="12" required>
+          <button type="submit" class="primary">비밀번호 변경</button>
+          <p id="security-result" role="status"></p>
         </form>
       </section>
       <template id="empty">
