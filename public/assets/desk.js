@@ -36,6 +36,7 @@ async function loadDesk() {
   desk.rows = data.items;
   desk.today = data.today;
   desk.categories = data.categories;
+  showHomeSettings(data.home);
   $("month").value = data.today.slice(0, 7);
   $("note-day").value = data.today;
   desk.noteDirty = false;
@@ -234,6 +235,7 @@ $("refresh").onclick = async () => {
       $("month").value = org.today.slice(0, 7);
     }
     desk.today = org.today;
+    showHomeSettings(org.home);
     desk.rows = org.items;
     if (!desk.noteDirty) loadNote();
     showArchive(archive);

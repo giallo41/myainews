@@ -99,3 +99,21 @@ try {wealth_snapshot($wallet,fn()=>['price'=>10],fn()=>0);throw new Exception('m
 foreach ([['currency'=>'JPY'],['balance'=>-1],['balance'=>1.234],['market'=>'US'],['balance'=>'100']] as $bad) {
     try {desk_record($bad+$usd);throw new Exception('invalid currency input');} catch(InvalidArgumentException $e){}
 }
+
+require __DIR__.'/../public/api/lib/home.php';
+$verses = require __DIR__.'/../public/api/lib/verses.php';
+expect_desk(count($verses)===119 && count(array_filter($verses))===119,'119 distinct verses from 100 passages');
+$selection = $seen = [];
+for ($i = 0; $i < 120; $i++) {
+    $date = (new DateTimeImmutable('2026-12-23'))->modify("+$i days")->format('Y-m-d');
+    $previous = $selection['ref'] ?? '';
+    $selection = memory_draw($selection,$verses,$date);
+    if ($previous === $selection['ref'] || $selection !== memory_draw($selection,$verses,$date)) throw new Exception('daily memory');
+    if ($i < 119) $seen[$selection['ref']] = true;
+}
+expect_desk(count($seen)===119,'same day stays fixed, full rotation without repeats');
+$layout = [[],['tasks'],[],['notes','money'],['news','markets','scripture','agenda']];
+expect_desk(home_layout($layout)===$layout, 'reorder all dashboard widgets');
+foreach ([null, [], [[],[],[],[],[]], [...HOME_LAYOUT,[]], [['tasks'],...array_slice(HOME_LAYOUT,1)], [['bogus'],...array_slice(HOME_LAYOUT,1)]] as $invalid) {
+    try { home_layout($invalid);throw new Exception('invalid layout'); } catch (InvalidArgumentException $e) {}
+}

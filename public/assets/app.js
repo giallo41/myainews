@@ -52,6 +52,7 @@ async function api(path, body) {
 function loginView() {
   $("editor").close();
   $("wealth").close();
+  $("layout-editor").close();
   $("todo-editor").close();
   resetTodos();
   selectSettings("prefs");
@@ -65,7 +66,10 @@ function route() {
   if (!state.logged) return;
   const page = pages.find((id) => location.hash === "#" + id) || "home";
   $("compose").hidden = page !== "news";
-  if (page === "home") renderHome();
+  if (page === "home") {
+    renderHome();
+    queueMicrotask(checkDate);
+  }
   if (page === "todo" || page === "home") loadTodos();
   if (page === "ledger") {
     renderLedger();
