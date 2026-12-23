@@ -33,3 +33,12 @@ assert.equal(ctx.wealthRange(days,'2026-12-23','2024-01','2024-01')[0].records[0
 assert.equal(ctx.wealthRange(days,'2026-12-23','2026-12','2026-11').length,0);
 assert.equal(ctx.wealthCalendar('2026-01-31')[0],'2023-02');
 console.log('Monthly chart checks passed');
+const mixed={예금:100,주식:250,연금:20,기타:30,부동산:800,토지:200,차량:60,자동차:40};
+const totals=ctx.assetTotals(mixed);
+assert.equal(totals.liquid,400);
+assert.equal(totals.property,1000);
+assert.equal(totals.vehicle,100);
+assert.equal(Object.values(totals).reduce((a,b)=>a+b),1500);
+assert.equal(ctx.assetTotals({예금:50}).vehicle,0);
+assert.equal(ctx.assetGroup(" 부동자산 "),"property");
+console.log("Asset grouping checks passed");

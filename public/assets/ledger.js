@@ -78,3 +78,18 @@ function wealthRange(days, today, from, to) {
     .filter((month) => month >= from && month <= to)
     .map((month) => ({ month, records: records.get(month) || [] }));
 }
+
+// Use the saved category for both live positions and historical daily balances.
+function assetGroup(category) {
+  const name = category.trim();
+  if (["부동산", "토지", "부동자산"].includes(name)) return "property";
+  if (["차량", "자동차"].includes(name)) return "vehicle";
+  return "liquid";
+}
+
+function assetTotals(assets) {
+  const totals = { liquid: 0, property: 0, vehicle: 0 };
+  for (const [category, amount] of Object.entries(assets))
+    totals[assetGroup(category)] += amount;
+  return totals;
+}

@@ -114,6 +114,7 @@ function stockFields() {
   const market = selectedMarket();
   $("asset-fields").hidden = $("record-kind").value !== "asset";
   $("stock-fields").hidden = !market;
+  $("asset-shortcuts").hidden = $("asset-fields").hidden || !!market;
   for (const id of ["ticker", "quantity"]) $(id).disabled = !market;
   for (const id of ["record-amount", "record-category", "record-day"]) {
     $(id).disabled = $(id).hidden = !!market;

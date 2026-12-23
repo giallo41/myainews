@@ -1,12 +1,52 @@
 "use strict";
 let wealthData;
-const wealthLabels = { gross: "전체 자산", debt: "대출 잔액", net: "순자산" };
+const groupLabels = {
+  liquid: "유동자산",
+  property: "부동자산",
+  vehicle: "차량",
+};
+const wealthLabels = {
+  gross: "전체 자산",
+  debt: "대출 잔액",
+  net: "순자산",
+  ...groupLabels,
+};
+let activeGroup = "all";
 
-function wealthRow(date, data) {
+function matchesAssetGroup(category) {
+  return activeGroup === "all" || assetGroup(category) === activeGroup;
+}
+
+function selectAssetGroup(group) {
+  activeGroup = group;
+  for (const tab of document.querySelectorAll("[data-asset-group]"))
+    tab.setAttribute("aria-pressed", String(group === tab.dataset.assetGroup));
+  $("wealth-metric").hidden = group !== "all";
+  renderLedger();
+  if ($("wealth").open) drawWealth();
+}
+
+for (const id of ["portfolio-groups", "wealth-groups"]) {
+  for (const [group, label] of Object.entries({
+    ...groupLabels,
+    all: "전체",
+  })) {
+    const tab = button(label, "", () => selectAssetGroup(group));
+    tab.dataset.assetGroup = group;
+    tab.setAttribute("aria-pressed", String(group === activeGroup));
+    $(id).append(tab);
+  }
+}
+
+function wealthRow(date, data, columns) {
   const row = node("div", null, "wealth-row");
   row.append(node("span", date));
-  for (const key of Object.keys(wealthLabels))
-    row.append(node("span", data ? won(data[key]) : wealthLabels[key]));
+  if (columns.length === 1) row.classList.add("single");
+  for (const key of columns) {
+    const cell = node("span", data ? won(data[key]) : wealthLabels[key]);
+    cell.dataset.label = wealthLabels[key];
+    row.append(cell);
+  }
   return row;
 }
 
@@ -138,9 +178,19 @@ function drawWealth() {
     );
     return;
   }
-  const selected = $("wealth-metric").value;
-  const keys = selected === "all" ? ["gross", "net", "debt"] : [selected];
-  const metric = selected === "all" ? "net" : selected;
+  const selected =
+    activeGroup === "all" ? $("wealth-metric").value : activeGroup;
+  const split = selected === "groups";
+  const keys = split
+    ? Object.keys(groupLabels)
+    : selected === "all"
+      ? ["gross", "net", "debt"]
+      : [selected];
+  const columns =
+    split || activeGroup !== "all" ? keys : ["gross", "debt", "net"];
+  const metric = split ? "gross" : selected === "all" ? "net" : selected;
+  for (const group of groups)
+    for (const day of group) Object.assign(day, assetTotals(day.assets));
   const latest = groups[0][0],
     first = groups.at(-1).at(-1);
   const diff = latest[metric] - first[metric];
@@ -158,13 +208,13 @@ function drawWealth() {
   content.append(summary);
   const details = new Map();
   const list = node("div", null, "wealth-list");
-  list.append(wealthRow("기준일"));
+  list.append(wealthRow("기준일", null, columns));
   for (const [index, group] of groups.entries()) {
     const last = group[0],
       value = last[metric];
     const month = node("details");
     const heading = node("summary");
-    heading.append(wealthRow(last.date, last));
+    heading.append(wealthRow(last.date, last, columns));
     const previous = groups[index + 1]?.[0];
     if (previous) {
       const change = value - previous[metric];
@@ -184,9 +234,10 @@ function drawWealth() {
     const composition = node("div", null, "wealth-composition");
     for (const [name, items] of [
       ["자산", last.assets],
-      ["대출", last.loans],
+      ["대출", activeGroup === "all" && !split ? last.loans : {}],
     ]) {
       for (const [category, amount] of Object.entries(items)) {
+        if (name === "자산" && !matchesAssetGroup(category)) continue;
         const line = node("div", null, "row");
         line.append(
           node("span", name + " · " + category),
@@ -195,10 +246,13 @@ function drawWealth() {
         composition.append(line);
       }
     }
+    if (!composition.childElementCount)
+      composition.textContent = "해당 월의 마지막 기록에 등록된 항목이 없습니다.";
     month.append(composition);
     if (group.length > 1) {
       month.append(node("small", "같은 달의 이전 기록"));
-      for (const day of group.slice(1)) month.append(wealthRow(day.date, day));
+      for (const day of group.slice(1))
+        month.append(wealthRow(day.date, day, columns));
     }
     list.append(month);
     details.set(last.date.slice(0, 7), month);
@@ -241,5 +295,5 @@ $("close-wealth").onclick = () => $("wealth").close();
 $("wealth-period").onchange = setWealthPeriod;
 $("wealth-metric").onchange = drawWealth;
 $("portfolio").onclick = (event) => {
-  if (!event.target.closest("button")) $("open-wealth").click();
+  if (!event.target.closest("button, .asset-groups")) $("open-wealth").click();
 };
