@@ -115,7 +115,7 @@ main,
   min-width: 0;
   overflow: hidden;
 }
-.panel h3 {
+.panel :is(h2, h3) {
   font-size: 17px;
   font-weight: 700;
   display: flex;
@@ -124,7 +124,7 @@ main,
   gap: 9px;
   margin: 0;
 }
-.panel h3 svg {
+.panel :is(h2, h3) svg {
   stroke: var(--green);
   width: 20px;
   height: 20px;
@@ -340,7 +340,7 @@ dialog p {
 .scripture .muted {
   color: #69634e;
 }
-.scripture h3 svg {
+.scripture :is(h2, h3) svg {
   stroke: #a66b1f;
 }
 .scripture > svg {
@@ -353,11 +353,13 @@ dialog p {
 #qt small {
   display: block;
 }
-#qt b {
+#qt b,
+#memory-ref {
   font-size: 18px;
   letter-spacing: -0.4px;
 }
-#qt p {
+#qt p,
+#memory-text {
   font-family: Georgia, "AppleMyungjo", "Batang", serif;
   font-size: 15px;
   line-height: 1.8;

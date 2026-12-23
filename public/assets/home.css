@@ -1,25 +1,17 @@
 .home-heading {
-  margin: 0 0 22px;
+  margin-bottom: 18px;
+}
+.memory-card {
+  margin: 14px 0 0;
+  padding-bottom: 22px;
+}
+.memory-card small {
+  font-weight: 550;
 }
 #memory-text {
-  max-width: 54em;
-  margin: 10px 0 7px;
-  font-size: clamp(19px, 1.8vw, 25px);
-  letter-spacing: -0.035em;
-  font-weight: 650;
-  line-height: 1.56;
+  max-width: 57em;
+  font-size: clamp(16px, 1.4vw, 19px);
   text-wrap: pretty;
-}
-.memory-source {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.memory-source strong {
-  color: var(--green);
-  font-size: 15px;
 }
 .home-lane {
   display: grid;
@@ -165,6 +157,19 @@
   }
 }
 @media (max-width: 760px) {
+  .home-heading {
+    margin-bottom: 14px;
+  }
+  .memory-card {
+    margin-top: 12px;
+    padding-bottom: 18px;
+  }
+  .memory-card > .row:first-child {
+    margin-bottom: 10px;
+  }
+  #memory-text {
+    margin-top: 6px;
+  }
   .home-heading .row {
     gap: 6px;
     flex-wrap: wrap;
