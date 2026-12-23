@@ -6,13 +6,13 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>N's Agent · 개인 대시보드</title>
-    <link rel="stylesheet" href="assets/style.css?v=10">
-    <script src="assets/app.js?v=10" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=10">
-    <script src="assets/ledger.js?v=10" defer></script>
-    <script src="assets/stocks.js?v=10" defer></script>
-    <script src="assets/wealth.js?v=10" defer></script>
-    <script src="assets/desk.js?v=10" defer></script>
+    <link rel="stylesheet" href="assets/style.css?v=11">
+    <script src="assets/app.js?v=11" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=11">
+    <script src="assets/ledger.js?v=11" defer></script>
+    <script src="assets/stocks.js?v=11" defer></script>
+    <script src="assets/wealth.js?v=11" defer></script>
+    <script src="assets/desk.js?v=11" defer></script>
   </head>
   <body>
     <header>
@@ -273,7 +273,7 @@
             </div>
             <div id="stock-status" hidden>
               <p id="stock-message" role="status"></p>
-              <button type="button" id="reload-stocks" class="outline">시세 다시 확인</button>
+              <button type="button" id="reload-stocks" class="outline">시세·환율 다시 확인</button>
             </div>
           </section>
         </div>
@@ -358,10 +358,17 @@
             <label for="asset-mode">평가 방식</label>
             <select id="asset-mode">
               <option value="">직접 입력 · 금융자산, 부동산, 토지, 차량 등</option>
+              <option value="USD">외화자산 · 미국 달러 (USD)</option>
+              <option value="EUR">외화자산 · 유로 (EUR)</option>
               <option value="US">미국 주식 · S&amp;P 500 / NASDAQ 등</option>
               <option value="KS">국내 주식 · KOSPI</option>
               <option value="KQ">국내 주식 · KOSDAQ</option>
             </select>
+            <div id="currency-fields" hidden>
+              <label for="currency-balance" id="currency-label">외화 잔액</label>
+              <input id="currency-balance" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required disabled>
+              <p id="currency-estimate" role="status"></p>
+            </div>
             <div id="stock-fields" hidden>
               <label for="ticker">종목 티커</label>
               <input type="text" id="ticker" required autocomplete="off" maxlength="16" spellcheck="false">
@@ -439,7 +446,7 @@
               <button type="button">토지</button>
               <button type="button">차량</button>
             </div>
-            <small>부동산·토지는 부동자산, 차량·자동차는 차량으로 집계합니다. 나머지 항목은 유동자산에 포함됩니다.</small>
+            <small>토지는 부동산에 포함합니다. USD·EUR 잔액은 평가 방식에서 외화자산을 선택하세요.</small>
           </div>
           <label for="record-amount" id="amount-label">금액 (원)</label
           ><input

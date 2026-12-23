@@ -1,4 +1,8 @@
 :root {
+  --group-foreign: #8552b4;
+  --group-vehicle: #af6a29;
+  --group-property: #5279c0;
+  --group-liquid: #13745a;
   --base: #f3f6f5;
   --ink: #142e2b;
   --muted: #59706c;
@@ -1033,17 +1037,38 @@ button.wealth-group:focus-visible {
   color: white;
 }
 #wealth [data-series="liquid"] {
-  --series: #13745a;
+  --series: var(--group-liquid);
 }
 #wealth [data-series="property"] {
-  --series: #5279c0;
+  --series: var(--group-property);
 }
 #wealth [data-series="vehicle"] {
-  --series: #af6a29;
+  --series: var(--group-vehicle);
 }
 .wealth-row.single {
   grid-template-columns: 1fr 1fr;
 }
 .wealth-row.single span:last-child {
   text-align: right;
+}
+#wealth [data-series="foreign"] {
+  --series: var(--group-foreign);
+}
+.wealth-legend {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+@media (min-width: 601px) {
+  .wealth-row.four {
+    grid-template-columns: 1.1fr repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 440px) {
+  .wealth-legend,
+  .asset-groups button {
+    font-size: 12px;
+  }
+  .asset-groups button {
+    flex: auto;
+  }
 }

@@ -1,9 +1,10 @@
 "use strict";
 let wealthData;
 const groupLabels = {
-  liquid: "유동자산",
-  property: "부동자산",
+  property: "부동산",
   vehicle: "차량",
+  liquid: "유동자산",
+  foreign: "외화자산",
 };
 const wealthLabels = {
   gross: "전체 자산",
@@ -41,6 +42,7 @@ for (const id of ["portfolio-groups", "wealth-groups"]) {
 function wealthRow(date, data, columns) {
   const row = node("div", null, "wealth-row");
   row.append(node("span", date));
+  if (columns.length === 4) row.classList.add("four");
   if (columns.length === 1) row.classList.add("single");
   for (const key of columns) {
     const cell = node("span", data ? won(data[key]) : wealthLabels[key]);
@@ -247,7 +249,8 @@ function drawWealth() {
       }
     }
     if (!composition.childElementCount)
-      composition.textContent = "해당 월의 마지막 기록에 등록된 항목이 없습니다.";
+      composition.textContent =
+        "해당 월의 마지막 기록에 등록된 항목이 없습니다.";
     month.append(composition);
     if (group.length > 1) {
       month.append(node("small", "같은 달의 이전 기록"));
