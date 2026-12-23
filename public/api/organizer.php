@@ -2,6 +2,7 @@
 require __DIR__.'/_bootstrap.php';
 require __DIR__.'/lib/organizer.php';
 require_login();
+require __DIR__.'/lib/categories.php';
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -14,7 +15,10 @@ try {
     }
     $items = [];
     foreach ($rows as $id=>$row) $items[] = ['id'=>(string)$id] + $row;
-    json_out(['items'=>$items,'today'=>date('Y-m-d')]);
+    json_out([
+        'items'=>$items, 'today'=>date('Y-m-d'),
+        'categories'=>['income'=>INCOME_CATEGORIES, 'expense'=>EXPENSE_CATEGORIES],
+    ]);
 } catch (InvalidArgumentException $e) {
     fail($e->getMessage(),422);
 } catch (Throwable $e) {

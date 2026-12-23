@@ -35,6 +35,7 @@ async function loadDesk() {
   const data = await api("organizer.php");
   desk.rows = data.items;
   desk.today = data.today;
+  desk.categories = data.categories;
   $("month").value = data.today.slice(0, 7);
   $("note-day").value = data.today;
   desk.noteDirty = false;
@@ -614,20 +615,6 @@ $("ledger-tabs").onclick = (e) => {
   }
 };
 const suggestions = {
-  expense: [
-    "식비",
-    "카페",
-    "생활",
-    "교통",
-    "주거",
-    "쇼핑",
-    "의료",
-    "교육",
-    "문화",
-    "기타",
-  ],
-  fixed: ["주거", "공과금", "통신", "보험", "구독", "교육", "기타"],
-  income: ["급여", "사업", "이자", "배당", "기타"],
   loan: [
     "주택담보대출",
     "전세대출",
@@ -658,14 +645,14 @@ function updateKind() {
         : kind === "loan"
           ? "남은 대출 원금 (원)"
           : "금액 (원)";
+  const categories =
+    desk.categories[kind === "fixed" ? "expense" : kind] ??
+    new Set([
+      ...suggestions[kind],
+      ...desk.rows.filter((r) => r.kind === kind).map((r) => r.category),
+    ]);
   $("suggestions").replaceChildren(
-    ...Array.from(
-      new Set([
-        ...suggestions[kind],
-        ...desk.rows.filter((r) => r.kind === kind).map((r) => r.category),
-      ]),
-      (x) => new Option(x, x),
-    ),
+    ...Array.from(categories, (x) => new Option(x, x)),
   );
   stockFields();
   $("scan").hidden = kind !== "expense" || !!desk.editId;

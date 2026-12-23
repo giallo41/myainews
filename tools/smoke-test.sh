@@ -20,7 +20,7 @@ function http_request($method,$url,$headers,$body,$timeout) {
     }
     $summary = json_encode(['title'=>'Research report', 'kind'=>'paper','english'=>'A study of retrieval.','korean'=>'검색 모델을 분석한 연구입니다.','implications'=>['검색 품질을 평가할 필요가 있습니다.'],'actions'=>['검색 정확도를 비교합니다.'],'keywords'=>['retrieval','research']]);
     if (isset($payload['messages'][1]['content'][1]['image_url']) || isset($payload['contents'][0]['parts'][1]['inlineData'])) {
-        $summary=json_encode(['amount'=>17300,'title'=>'테스트 상점','category'=>'식비','date'=>date('Y-m-d')]);
+        $summary=json_encode(['amount'=>17300,'title'=>'테스트 상점','category'=>'장보기','date'=>date('Y-m-d')]);
     }
     $result = strpos($url, 'openai.com') !== false
         ? ['choices'=>[['message'=>['content'=>$summary]]]]
@@ -55,6 +55,7 @@ check retired ingest.php '종료'
 check protected 'archive.php?cleanup=1' 'Unauthorized' -d '{}'
 check locked password.php '로그인이 필요' -d '{}'
 check login login.php '"loggedIn":true' -d '{"password":"test-pass"}'
+check category-list organizer.php '"income":["급여","이자","배당","연금","기타"],"expense":["장보기","외식","카페","쇼핑","생활","교통","유틸리티","차량운영","보험","투자","저축","문화","SW구독","기타"]'
 check loan organizer.php '"kind":"loan"' -d '{"action":"save","kind":"loan","title":"대출","category":"기타","amount":300,"date":"2026-01-01"}'
 check negative-net wealth.php '"net":-300' -d '{}'
 loanId=$(php -r 'require "public/api/_bootstrap.php"; echo array_key_first(store_read("organizer"));')
