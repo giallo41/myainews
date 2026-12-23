@@ -7,12 +7,15 @@ mkdir -p "$work/public/data" "$work/tools"
 cp -R public/api "$work/public/"
 cp public/reset.php public/index.html "$work/public/"
 cp -R public/assets "$work/public/"
+cp tools/fixtures/notion.php "$work/tools/"
 cp tools/write-config.php "$work/tools/"
 cd "$work"
 APP_PASSWORD=test-pass OPENAI_API_KEY=mock GEMINI_API_KEY=mock INGEST_TOKEN=test-token php tools/write-config.php
 cat > public/api/lib/http.php <<'PHP'
 <?php
+require APP_ROOT.'/../tools/notion.php';
 function http_request($method,$url,$headers,$body,$timeout) {
+    if (str_starts_with($url,'https://api.notion.com/v1/')) return mock_notion($method,$url,$headers,$body);
     if (str_starts_with($url,'https://ast-plan.teia.kr/api/todos')) {
         if (!in_array('Authorization: Bearer mock-ast', $headers, true)) return [401,''];
         $rows=store_read('mock-ast',[]);
@@ -62,6 +65,8 @@ check daily-protected 'wealth.php?daily=1' 'Unauthorized' -d '{}'
 check daily 'wealth.php?daily=1' '{"ok":true}' -H 'X-Ingest-Token: test-token' -d '{}'
 check todo-protected todos.php '로그인이 필요'
 check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
+check notion-protected notion.php '로그인이 필요' -d '{}'
+check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
 check ocr-protected receipt.php '로그인이 필요' -d '{}'
@@ -94,6 +99,22 @@ check todo-remove todos.php '"ok":true' -d '{"action":"delete","id":"1"}'
 check todo-empty todos.php '"items":[]'
 check tasks organizer.php '"kind":"todo"' -d '{"action":"tasks","title":"회의 준비","date":"2025-01-01"}'
 check note organizer.php '테스트' -d '{"action":"save","kind":"note","gratitude":"테스트","date":"2025-01-01"}'
+check notion-setup 'notion.php?configure=1' '"connected":true' -H 'X-Ingest-Token: test-token' -d 'mock-notion'
+check notion-check notion.php '업무노트 연결됨' -d '{"action":"check"}'
+check notion-pending notion.php '"status":"pending"' -d '{"action":"pull","date":"2025-01-01"}'
+check notion-new notion.php '"page":"day0"' -d '{"action":"sync","date":"2025-01-01"}'
+check notion-empty notion.php '"status":"empty"' -d '{"action":"sync","date":"2025-01-01"}'
+check notion-edit organizer.php '수정' -d '{"action":"save","kind":"note","gratitude":"수정","work":"업무","date":"2025-01-01"}'
+check notion-update notion.php '"page":"day1"' -d '{"action":"sync","date":"2025-01-01"}'
+php -r 'require "public/api/_bootstrap.php"; $p=store_read("mock-pages"); if(count($p)!==2 || $p["day0"]["title"]!=="2025-01-01 (수)" || $p["day0"]["block"]["paragraph"]["rich_text"][0]["plain_text"]!=="수정") exit(1); $p["day0"]["block"]["paragraph"]["rich_text"][0]["plain_text"]="모바일"; store_write("mock-pages",$p);'
+check notion-pull notion.php '모바일' -d '{"action":"pull","date":"2025-01-01"}'
+check notion-import organizer.php '"gratitude":"모바일"'
+check notion-stale organizer.php '다른 곳' -d '{"action":"save","kind":"note","date":"2025-01-01","previous":{"gratitude":"수정","work":"업무"}}'
+check note-conflict organizer.php '사이트' -d '{"action":"save","kind":"note","date":"2025-01-01","gratitude":"사이트","work":"업무"}'
+php -r 'require "public/api/_bootstrap.php"; $p=store_read("mock-pages"); $p["day0"]["block"]["paragraph"]["rich_text"][0]["plain_text"]="원격"; store_write("mock-pages",$p);'
+check notion-conflict notion.php '"status":"conflict"' -d '{"action":"sync","date":"2025-01-01"}'
+check notion-stale-choice notion.php '"status":"conflict"' -d '{"action":"resolve","field":"gratitude","choice":"local","local":"사이트","remote":"이전","date":"2025-01-01"}'
+check notion-resolve notion.php '"value":"원격"' -d '{"action":"resolve","field":"gratitude","choice":"remote","local":"사이트","remote":"원격","date":"2025-01-01"}'
 check invalid-entry organizer.php '금액' -d '{"action":"save","kind":"income","date":"2026-01-01","category":"급여","amount":-1,"title":"test"}'
 check link dashboard.php 'notion.so' -d '{"notion":"https://www.notion.so/notes"}'
 check ocr-image-required receipt.php '사진' -H 'X-Receipt: confirm' -d '{}'

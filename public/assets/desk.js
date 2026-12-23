@@ -230,14 +230,14 @@ $("refresh").onclick = async () => {
       api("organizer.php"),
       api("archive.php"),
     ]);
-    if (org.today !== desk.today && !desk.noteDirty) {
+    if (org.today !== desk.today && !desk.noteDirty && !desk.noteBusy) {
       $("note-day").value = org.today;
       $("month").value = org.today.slice(0, 7);
     }
     desk.today = org.today;
     showHomeSettings(org.home);
     desk.rows = org.items;
-    if (!desk.noteDirty) loadNote();
+    if (!desk.noteDirty && !desk.noteBusy) loadNote();
     showArchive(archive);
     loadTodos();
     refreshFeeds();
@@ -301,57 +301,6 @@ function renderHome() {
   if (!state.items.length)
     $("recent").append(emptyLine("뉴스 메뉴에서 읽고 싶은 링크를 요약하세요."));
 }
-function loadNote() {
-  desk.noteDate = $("note-day").value;
-  const note = desk.rows.find(
-    (r) => r.kind === "note" && r.date === desk.noteDate,
-  );
-  $("gratitude").value = note?.gratitude || "";
-  $("work-note").value = note?.work || "";
-  desk.noteDirty = false;
-  $("note-status").textContent = "";
-}
-$("note-day").onchange = () => {
-  if (
-    !$("note-day").value ||
-    (desk.noteDirty && !confirm("저장하지 않은 노트를 닫을까요?"))
-  ) {
-    $("note-day").value = desk.noteDate;
-    return;
-  }
-  loadNote();
-};
-for (const id of ["gratitude", "work-note"])
-  $(id).oninput = () => {
-    desk.noteDirty = true;
-    $("note-status").textContent = "저장 전";
-  };
-window.addEventListener("beforeunload", (e) => {
-  if (desk.noteDirty) {
-    e.preventDefault();
-    e.returnValue = "";
-  }
-});
-$("daily").onsubmit = async (e) => {
-  e.preventDefault();
-  const form = e.currentTarget;
-  Array.from(form.elements).forEach((c) => (c.disabled = true));
-  try {
-    await change({
-      action: "save",
-      kind: "note",
-      date: desk.noteDate,
-      gratitude: $("gratitude").value,
-      work: $("work-note").value,
-    });
-    desk.noteDirty = false;
-    $("note-status").textContent = "저장 완료";
-  } catch (e) {
-    $("note-status").textContent = e.message;
-  } finally {
-    Array.from(form.elements).forEach((c) => (c.disabled = false));
-  }
-};
 const palette = [
   "#16775f",
   "#e8a94a",

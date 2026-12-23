@@ -8,7 +8,7 @@
     <title>N's Agent · 개인 대시보드</title>
     <link rel="stylesheet" href="assets/style.css?v=12">
     <script src="assets/app.js?v=14" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=16">
+    <link rel="stylesheet" href="assets/desk.css?v=17">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
     <script src="assets/wealth.js?v=12" defer></script>
@@ -16,7 +16,8 @@
     <script src="assets/todo.js?v=13" defer></script>
     <link rel="stylesheet" href="assets/home.css?v=15">
     <script src="assets/home.js?v=14" defer></script>
-    <script src="assets/desk.js?v=16" defer></script>
+    <script src="assets/notes.js?v=17" defer></script>
+    <script src="assets/desk.js?v=17" defer></script>
   </head>
   <body>
     <header>
@@ -221,23 +222,31 @@
                   id="note-day"
                   aria-label="노트 날짜"
                   required>
-                <label for="gratitude">감사</label>
+                <div class="note-heading">
+                  <label for="gratitude">감사</label>
+                  <a id="gratitude-page" href="https://www.notion.so/" target="_blank" rel="noopener" hidden>감사노트 ↗</a>
+                </div>
                 <textarea
                   rows="2"
                   id="gratitude"
                   placeholder="오늘 감사한 일"
                   maxlength="8000"
                 ></textarea>
-                <label for="work-note">업무</label>
+                <div id="gratitude-sync" class="note-sync" role="status"></div>
+                <div class="note-heading">
+                  <label for="work-note">업무</label>
+                  <a id="work-page" href="https://www.notion.so/" target="_blank" rel="noopener" hidden>업무노트 ↗</a>
+                </div>
                 <textarea
                   rows="3"
                   id="work-note"
                   placeholder="기억할 일과 아이디어"
                   maxlength="8000"
                 ></textarea>
+                <div id="work-sync" class="note-sync" role="status"></div>
                 <div class="row">
                   <small id="note-status" role="status"></small
-                  ><button class="primary" type="submit">노트 저장</button>
+                  ><button class="primary" type="submit">저장 및 동기화</button>
                 </div>
               </form>
             </section>
@@ -684,9 +693,11 @@
             type="url"
             placeholder="https://www.notion.so/…">
           <p>
-            노트는 이 사이트에 저장됩니다. Notion 링크는 별도 페이지를 엽니다.
+            위 주소는 바로가기입니다. 오늘의 노트는 감사노트와 업무노트에 날짜별로 연결됩니다. 각 페이지의 첫 문단을 편집하면 대시보드에 반영됩니다.
           </p>
           <button type="submit" class="primary">연결 저장</button>
+          <button type="button" id="notion-check" class="outline">Notion 연결 확인</button>
+          <p id="notion-result" role="status"></p>
           <p id="connections-result" role="status"></p>
         </form>
         <form class="card narrow" id="security" hidden>
