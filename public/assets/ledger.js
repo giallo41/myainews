@@ -44,3 +44,18 @@ function positionValue(quantity, quote, rate) {
   const amount = Math.round(quantity * quote.price * fx);
   return Number.isSafeInteger(amount) ? amount : null;
 }
+
+// Group actual observations only. The first entry of each group is the month's latest.
+function wealthMonths(days, today, count) {
+  const start = new Date(today.slice(0, 7) + "-01T00:00:00Z");
+  start.setUTCMonth(start.getUTCMonth() + 1 - count);
+  const cutoff = start.toISOString().slice(0, 10);
+  const groups = new Map();
+  for (const date of Object.keys(days).sort().reverse()) {
+    if (date < cutoff || date > today) continue;
+    const month = date.slice(0, 7);
+    if (!groups.has(month)) groups.set(month, []);
+    groups.get(month).push({ date, ...days[date] });
+  }
+  return [...groups.values()];
+}

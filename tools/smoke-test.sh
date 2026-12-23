@@ -43,6 +43,9 @@ check(){
 }
 check health health.php '"dataWritable":true'
 check quotes-protected 'stock.php?market=US&ticker=AAPL' '로그인이 필요'
+check wealth-protected wealth.php '로그인이 필요' -d '{}'
+check daily-protected 'wealth.php?daily=1' 'Unauthorized' -d '{}'
+check daily 'wealth.php?daily=1' '{"ok":true}' -H 'X-Ingest-Token: test-token' -d '{}'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
 check ocr-protected receipt.php '로그인이 필요' -d '{}'
@@ -52,6 +55,11 @@ check retired ingest.php '종료'
 check protected 'archive.php?cleanup=1' 'Unauthorized' -d '{}'
 check locked password.php '로그인이 필요' -d '{}'
 check login login.php '"loggedIn":true' -d '{"password":"test-pass"}'
+check loan organizer.php '"kind":"loan"' -d '{"action":"save","kind":"loan","title":"대출","category":"기타","amount":300,"date":"2026-01-01"}'
+check negative-net wealth.php '"net":-300' -d '{}'
+loanId=$(php -r 'require "public/api/_bootstrap.php"; echo array_key_first(store_read("organizer"));')
+check remove-loan organizer.php '"items":[]' -d "{\"action\":\"delete\",\"id\":\"$loanId\"}"
+check after-payoff wealth.php '"net":0' -d '{}'
 check tasks organizer.php '"kind":"todo"' -d '{"action":"tasks","title":"회의 준비","date":"2025-01-01"}'
 check note organizer.php '테스트' -d '{"action":"save","kind":"note","gratitude":"테스트","date":"2025-01-01"}'
 check invalid-entry organizer.php '금액' -d '{"action":"save","kind":"income","date":"2026-01-01","category":"급여","amount":-1,"title":"test"}'

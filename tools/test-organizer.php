@@ -61,3 +61,21 @@ try {stock_metadata($quote,'005930.KS','KS'); throw new Exception('wrong quote')
 $rows=desk_change($rows,['kind'=>'asset','id'=>$id,'title'=>'예금','category'=>'예금','amount'=>50900]+$input);
 expect_desk(!isset($rows[$id]['ticker']) && $rows[$id]['amount']===50900, 'manual asset conversion');
 expect_desk(!desk_change($rows,['action'=>'delete','id'=>$id]), 'asset deletion');
+
+require __DIR__.'/../public/api/lib/wealth.php';
+$loan = ['kind'=>'loan','category'=>'대출','amount'=>100000]+$input;
+$rows = desk_change($rows,$loan);
+$loanId = array_key_last($rows);
+$rows = desk_change($rows,['market'=>'US','ticker'=>'AAPL','quantity'=>1.25]+$stock);
+$day = wealth_snapshot($rows, fn()=>['price'=>10], fn()=>1400);
+expect_desk($day['gross']===68400 && $day['net']===-31600,'loan and USD net worth');
+$rows = desk_change($rows,['id'=>$loanId,'amount'=>0]+$loan);
+expect_desk($rows[$loanId]['amount']===0,'loan repayment');
+try {desk_change([],['amount'=>-1]+$loan);throw new Exception('negative loan');} catch(InvalidArgumentException $e){}
+try {wealth_snapshot($rows,fn()=>['stale'=>true],fn()=>1400);throw new Exception('stale');} catch(RuntimeException $e){}
+$days = wealth_history(['2023-12-31'=>$day,'2024-01-01'=>$day],'2026-12-23',$day);
+expect_desk(count($days)===2 && !isset($days['2023-12-31']),'36 months including current month');
+expect_desk(wealth_history($days,'2026-12-23',null)===$days,'incomplete price preserves last value');
+$empty = wealth_snapshot([],fn()=>null,fn()=>null);
+$days = wealth_history($days,'2026-12-23',$empty);
+expect_desk(count($days)===2 && $days['2026-12-23']['net']===0 && $days['2024-01-01']['net']===-31600,'last daily balance and deletion');

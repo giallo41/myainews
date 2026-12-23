@@ -51,6 +51,7 @@ async function api(path, body) {
 }
 function loginView() {
   $("editor").close();
+  $("wealth").close();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;

@@ -32,7 +32,7 @@ function desk_record(array $input): array
             'work'=>desk_string($input['work'] ?? '', 8000, false),
         ];
     }
-    if (!in_array($kind, ['expense','income','fixed','asset'], true)) {
+    if (!in_array($kind, ['expense','income','fixed','asset','loan'], true)) {
         throw new InvalidArgumentException('지원하지 않는 항목입니다.');
     }
     if ($kind === 'asset' && !empty($input['market'])) {
@@ -49,8 +49,8 @@ function desk_record(array $input): array
     $title = desk_string($input['title'] ?? '', 100);
     $category = desk_string($input['category'] ?? '', 32);
     $amount = $input['amount'] ?? 0;
-    if (!is_int($amount) || $amount <= 0 || $amount > 9999999999999) {
-        throw new InvalidArgumentException('금액을 원 단위의 양의 정수로 입력하세요.');
+    if (!is_int($amount) || $amount < ($kind === 'loan' ? 0 : 1) || $amount > 9999999999999) {
+        throw new InvalidArgumentException($kind === 'loan' ? '대출 잔액은 0원 이상으로 입력하세요.' : '금액을 원 단위의 양의 정수로 입력하세요.');
     }
     $months = $kind === 'fixed' ? ($input['months'] ?? 0) : 1;
     if (!is_int($months) || $months < 1 || $months > 600) {
