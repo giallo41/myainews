@@ -34,3 +34,13 @@ function byCategory(rows) {
     totals.set(r.category, (totals.get(r.category) || 0) + r.amount);
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
+
+// Round once, after converting the entire position to KRW.
+function positionValue(quantity, quote, rate) {
+  if (!(quantity > 0 && quote?.price > 0)) return null;
+  const fx =
+    quote.currency === "USD" ? rate : quote.currency === "KRW" ? 1 : null;
+  if (!(fx > 0)) return null;
+  const amount = Math.round(quantity * quote.price * fx);
+  return Number.isSafeInteger(amount) ? amount : null;
+}

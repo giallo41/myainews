@@ -5,17 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>Noah · 개인 대시보드</title>
-    <link rel="stylesheet" href="assets/style.css?v=5">
-    <script src="assets/app.js?v=5" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=5">
-    <script src="assets/ledger.js?v=5" defer></script>
-    <script src="assets/desk.js?v=5" defer></script>
+    <title>N's Agent · 개인 대시보드</title>
+    <link rel="stylesheet" href="assets/style.css?v=6">
+    <script src="assets/app.js?v=6" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=6">
+    <script src="assets/ledger.js?v=6" defer></script>
+    <script src="assets/stocks.js?v=6" defer></script>
+    <script src="assets/desk.js?v=6" defer></script>
   </head>
   <body>
     <header>
       <div class="bar">
-        <h1>
+        <h1><a href="#home" class="brand" aria-label="N's Agent 대시보드">
           <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
             <rect width="32" height="32" rx="10" fill="#12654e" />
             <path
@@ -25,13 +26,14 @@
               fill="none"
               stroke-linejoin="round"
             /></svg
-          >Noah
+          >N's Agent</a>
         </h1>
         <nav hidden>
           <a href="#home">대시보드</a>
           <a href="#ledger">가계부</a>
           <a href="#news">뉴스</a>
           <a href="#stats">키워드 통계</a>
+          <a href="https://ast-plan.teia.kr/" target="_blank" rel="noopener noreferrer">AST Plan ↗</a>
           <a href="#settings">설정</a>
           <button id="logout" type="button">로그아웃</button>
         </nav>
@@ -262,6 +264,10 @@
               </button>
             </div>
             <div id="allocation"></div>
+            <div id="stock-status" hidden>
+              <p id="stock-message" role="status"></p>
+              <button type="button" id="reload-stocks" class="outline">시세 다시 확인</button>
+            </div>
           </section>
         </div>
         <section class="card panel history-chart">
@@ -310,6 +316,23 @@
             <option value="fixed">매월 고정 지출</option>
             <option value="asset">보유 자산</option>
           </select>
+          <div id="asset-fields" hidden>
+            <label for="asset-mode">평가 방식</label>
+            <select id="asset-mode">
+              <option value="">직접 입력 · 예금, 채권, 펀드 등</option>
+              <option value="US">미국 주식 · S&amp;P 500 / NASDAQ 등</option>
+              <option value="KS">국내 주식 · KOSPI</option>
+              <option value="KQ">국내 주식 · KOSDAQ</option>
+            </select>
+            <div id="stock-fields" hidden>
+              <label for="ticker">종목 티커</label>
+              <input type="text" id="ticker" required autocomplete="off" maxlength="16" spellcheck="false">
+              <label for="quantity">보유 수량 (주)</label>
+              <input type="number" inputmode="decimal" id="quantity" required min="0.00000001" max="1000000000" step="0.00000001">
+              <button type="button" class="outline" id="lookup">시세 조회</button>
+              <p id="estimate" role="status"></p>
+            </div>
+          </div>
           <div id="scan">
             <p>
               사진을 선택하면 설정한 AI 서비스로 전송합니다. 인식 결과를 확인한
@@ -357,7 +380,7 @@
               반영합니다. 수정과 삭제는 모든 회차에 적용됩니다.</small
             >
           </div>
-          <label for="record-title">내역</label
+          <label for="record-title" id="title-label">내역</label
           ><input
             type="text"
             id="record-title"

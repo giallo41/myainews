@@ -63,7 +63,10 @@ function route() {
   const page = pages.find((id) => location.hash === "#" + id) || "home";
   $("compose").hidden = page !== "news";
   if (page === "home") renderHome();
-  if (page === "ledger") renderLedger();
+  if (page === "ledger") {
+    renderLedger();
+    refreshStocks();
+  }
   pages.forEach((id) => ($(id).hidden = id !== page));
   for (const a of nav.querySelectorAll("a")) {
     if (a.hash === "#" + page) a.setAttribute("aria-current", "page");

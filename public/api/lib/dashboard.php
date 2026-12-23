@@ -66,6 +66,12 @@ function dashboard_quote(array $result): array
     ];
 }
 
+function market_chart(string $symbol): array
+{
+    $data = json_decode(dashboard_fetch('https://query1.finance.yahoo.com/v8/finance/chart/'.rawurlencode($symbol).'?interval=1d&range=5d'),true);
+    return $data['chart']['result'][0] ?? [];
+}
+
 function dashboard_load(string $key, string $url, string $today): array
 {
     if (in_array($key,['personal','work'],true)) {
@@ -79,6 +85,5 @@ function dashboard_load(string $key, string $url, string $today): array
         return ['title'=>(string)$qt['title'],'reference'=>(string)$qt['reference'],'passage'=>text_cut((string)$qt['passage'],130)];
     }
     $symbol = ['nasdaq'=>'^IXIC','usd'=>'KRW=X','eur'=>'EURKRW=X'][$key];
-    $data = json_decode(dashboard_fetch('https://query1.finance.yahoo.com/v8/finance/chart/'.rawurlencode($symbol).'?interval=1d&range=5d'),true);
-    return dashboard_quote($data['chart']['result'][0] ?? []);
+    return dashboard_quote(market_chart($symbol));
 }
