@@ -10,12 +10,122 @@ function wealthRow(date, data) {
   return row;
 }
 
+function setWealthPeriod() {
+  const count = Number($("wealth-period").value);
+  if (!count || !wealthData) return;
+  const months = wealthCalendar(wealthData.today);
+  $("wealth-from").value = months.at(-count);
+  $("wealth-to").value = months.at(-1);
+  drawWealth();
+}
+
+function setupWealthRange() {
+  const months = wealthCalendar(wealthData.today);
+  for (const id of ["wealth-from", "wealth-to"]) {
+    $(id).replaceChildren(
+      ...months.map((m) => new Option(m.replace("-", "."), m)),
+    );
+    $(id).onchange = () => {
+      $("wealth-period").value = "";
+      drawWealth();
+    };
+  }
+  $("wealth-period").value = "6";
+  $("wealth-metric").value = "all";
+  setWealthPeriod();
+}
+
+function wealthPlot(range, keys, details) {
+  const plot = node("div", null, "wealth-plot");
+  const legend = node("div", null, "wealth-legend");
+  for (const key of keys) {
+    const item = node("span", wealthLabels[key]);
+    item.dataset.series = key;
+    legend.append(item);
+  }
+  const values = range.flatMap(({ records }) =>
+    records.length ? keys.map((key) => records[0][key]) : [],
+  );
+  const high = Math.max(0, ...values),
+    low = Math.min(0, ...values);
+  const target = (high - low || 1) / 4;
+  const power = 10 ** Math.floor(Math.log10(target));
+  const step = Math.max(
+    1,
+    [1, 2, 2.5, 5, 10].find((n) => n * power >= target) * power,
+  );
+  const min = Math.floor(low / step),
+    max = Math.ceil(high / step) || (min ? 0 : 1);
+  const scale = 100 / (max - min);
+  const axis = node("div", null, "wealth-axis");
+  const scroll = node("div", null, "wealth-scroll");
+  const chart = node("div", null, "wealth-chart");
+  const format = new Intl.NumberFormat("ko-KR", {
+    notation: "compact",
+    maximumFractionDigits: 2,
+  });
+  for (let i = min; i <= max; i++) {
+    const label = node("span", format.format(i * step));
+    label.style.top = (max - i) * scale + "%";
+    axis.append(label);
+  }
+  chart.style.setProperty("--grid", scale + "%");
+  chart.style.setProperty("--zero", -min * scale + "%");
+  for (const { month, records } of range) {
+    const last = records[0];
+    const group = last
+      ? button("", "wealth-group", () => {
+          const detail = details.get(month);
+          detail.open = true;
+          detail.querySelector("summary").focus();
+          detail.scrollIntoView({ block: "nearest" });
+        })
+      : node("div", null, "wealth-group");
+    group.append(node("small", month.slice(2).replace("-", ".")));
+    if (!last) {
+      group.append(node("span", "—", "wealth-missing"));
+      group.title = month + " 기록 없음";
+    } else {
+      group.title = [
+        last.date,
+        ...keys.map((k) => wealthLabels[k] + " " + won(last[k])),
+      ].join(" · ");
+      group.setAttribute("aria-label", group.title + " 상세 보기");
+      for (const key of keys) {
+        const value = last[key];
+        const bar = node("span", null, "wealth-bar");
+        bar.dataset.series = key;
+        bar.style.bottom = (Math.min(0, value) / step - min) * scale + "%";
+        bar.style.height = (Math.abs(value) / step) * scale + "%";
+        group.append(bar);
+      }
+    }
+    chart.append(group);
+  }
+  scroll.append(chart);
+  plot.append(legend, axis, scroll);
+  requestAnimationFrame(() => {
+    scroll.scrollLeft = scroll.scrollWidth;
+  });
+  return plot;
+}
+
 function drawWealth() {
   if (!wealthData) return;
   const { days, today, complete } = wealthData;
-  const groups = wealthMonths(days, today, Number($("wealth-period").value));
+  const from = $("wealth-from").value,
+    to = $("wealth-to").value;
+  const range = wealthRange(days, today, from, to);
+  const groups = range
+    .map((item) => item.records)
+    .filter((group) => group.length)
+    .reverse();
   const content = $("wealth-content");
   content.replaceChildren();
+  if (from > to) {
+    content.append(emptyLine("종료월을 시작월과 같거나 이후로 설정하세요."));
+    return;
+  }
   if (!complete)
     content.append(
       emptyLine("최신 평가액을 확인하지 못해 이전 기록만 표시합니다."),
@@ -28,7 +138,9 @@ function drawWealth() {
     );
     return;
   }
-  const metric = $("wealth-metric").value;
+  const selected = $("wealth-metric").value;
+  const keys = selected === "all" ? ["gross", "net", "debt"] : [selected];
+  const metric = selected === "all" ? "net" : selected;
   const latest = groups[0][0],
     first = groups.at(-1).at(-1);
   const diff = latest[metric] - first[metric];
@@ -44,11 +156,7 @@ function drawWealth() {
     ),
   );
   content.append(summary);
-  const chart = node("div", null, "wealth-chart");
-  const values = groups.map((group) => group[0][metric]);
-  const low = Math.min(0, ...values),
-    high = Math.max(0, ...values);
-  const scale = 100 / (high - low || 1);
+  const details = new Map();
   const list = node("div", null, "wealth-list");
   list.append(wealthRow("기준일"));
   for (const [index, group] of groups.entries()) {
@@ -93,29 +201,13 @@ function drawWealth() {
       for (const day of group.slice(1)) month.append(wealthRow(day.date, day));
     }
     list.append(month);
-    const bar = button("", "wealth-bar", () => {
-      month.open = true;
-      heading.focus();
-      month.scrollIntoView({ block: "nearest" });
-    });
-    bar.title = last.date + " · " + won(value);
-    bar.setAttribute("aria-label", bar.title + " 상세 보기");
-    const fill = node("span");
-    fill.style.bottom = (Math.min(0, value) - low) * scale + "%";
-    fill.style.height = Math.abs(value) * scale + "%";
-    if (value < 0) fill.style.background = "#b75541";
-    bar.append(fill);
-    chart.prepend(bar);
+    details.set(last.date.slice(0, 7), month);
   }
-  chart.style.setProperty("--zero", -low * scale + "%");
-  const dates = node("div", null, "row");
-  dates.append(
-    node("small", first.date.slice(0, 7)),
-    node("small", latest.date.slice(0, 7)),
-  );
-  if (groups.length > 1) content.append(chart, dates);
+  content.append(wealthPlot(range, keys, details));
   content.append(
-    emptyLine("월별 마지막 기록 · 행을 눌러 구성과 일별 내역 확인"),
+    emptyLine(
+      "월별 마지막 기록(원) · — 기록 없음 · 월을 누르면 상세 내역이 열립니다.",
+    ),
     list,
   );
 }
@@ -131,7 +223,7 @@ async function saveWealth() {
     if (request !== wealthRequest) return;
     if ($("wealth").open) {
       wealthData = data;
-      drawWealth();
+      setupWealthRange();
     }
   } catch (e) {
     if (request !== wealthRequest) return;
@@ -146,7 +238,8 @@ $("open-wealth").onclick = () => {
   saveWealth();
 };
 $("close-wealth").onclick = () => $("wealth").close();
-$("wealth-period").onchange = $("wealth-metric").onchange = drawWealth;
+$("wealth-period").onchange = setWealthPeriod;
+$("wealth-metric").onchange = drawWealth;
 $("portfolio").onclick = (event) => {
   if (!event.target.closest("button")) $("open-wealth").click();
 };

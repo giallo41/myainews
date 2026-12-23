@@ -831,33 +831,110 @@ dialog select {
 .wealth-summary span {
   font-size: 13px;
 }
-.wealth-chart {
-  height: 138px;
+
+.wealth-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wealth-range select {
+  display: block;
+  margin-top: 4px;
+}
+.wealth-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+}
+.wealth-legend {
+  grid-column: 1/-1;
   display: flex;
-  gap: 3px;
+  justify-content: center;
+  gap: 14px;
+  font-size: 13px;
+}
+#wealth [data-series="gross"] {
+  --series: #5279c0;
+}
+#wealth [data-series="net"] {
+  --series: #13745a;
+}
+#wealth [data-series="debt"] {
+  --series: #d97b41;
+}
+.wealth-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--series);
+  margin-right: 5px;
+  border-radius: 3px;
+}
+.wealth-axis {
   position: relative;
+  margin: 18px 0 34px;
+  font-size: 11px;
+  color: var(--muted);
+  height: 200px;
+}
+.wealth-axis span {
+  position: relative;
+  display: block;
+  line-height: 0;
+  text-align: right;
+}
+.wealth-scroll {
+  overflow-x: auto;
+  padding: 18px 0 34px;
+}
+.wealth-chart {
+  height: 200px;
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  background: linear-gradient(to top, var(--line) 1px, transparent 1px) 0 100% /
+    100% var(--grid);
+  border-top: 1px solid var(--line);
 }
 .wealth-chart::before {
   content: "";
   position: absolute;
-  inset: auto 0 var(--zero);
+  bottom: var(--zero);
+  width: 100%;
   border-top: 1px solid var(--muted);
 }
-.wealth-bar {
-  flex: 1;
+.wealth-group {
+  flex: 1 0 46px;
+  width: 46px;
   position: relative;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
+  gap: 3px;
 }
-.wealth-bar span {
+.wealth-group small {
   position: absolute;
-  width: min(90%, 38px);
-  min-height: 2px;
-  background: var(--green);
-  border-radius: 4px;
+  top: calc(100% + 6px);
+  font-size: 11px;
+  white-space: nowrap;
 }
-.wealth-bar:hover {
-  background: var(--tint);
+.wealth-missing {
+  position: absolute;
+  top: 40%;
+  color: var(--muted);
+}
+.wealth-bar {
+  position: relative;
+  width: 22%;
+  max-width: 25px;
+  background: var(--series);
+  border-radius: 3px;
+}
+button.wealth-group:hover,
+button.wealth-group:focus-visible {
+  background: #10634c0d;
 }
 .wealth-list {
   font-size: 14px;
