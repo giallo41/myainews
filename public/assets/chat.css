@@ -1,0 +1,112 @@
+@media (min-width: 801px) {
+  #lane-4:has(> .chat + .chat) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #lane-4 > :not(.chat) {
+    grid-column: 1/-1;
+  }
+}
+.chat {
+  --accent: var(--green);
+}
+.chat[data-widget="gemini"] {
+  --accent: #535dbe;
+}
+@media (prefers-color-scheme: dark) {
+  .chat[data-widget="gemini"] {
+    --accent: #b4bcff;
+  }
+}
+.chat h3::before {
+  content: "";
+  width: 21px;
+  height: 21px;
+  background: var(--accent);
+  clip-path: polygon(
+    50% 0,
+    65% 35%,
+    100% 50%,
+    65% 65%,
+    50% 100%,
+    35% 65%,
+    0 50%,
+    35% 35%
+  );
+}
+.chat[data-widget="openai"] h3::before {
+  border-radius: 50% 50% 50% 10%;
+  clip-path: none;
+  background: radial-gradient(circle, var(--paper) 24%, var(--accent) 26%);
+}
+.chat-action {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.chat-model {
+  display: flex;
+  gap: 8px;
+}
+.chat-model select {
+  flex: 1;
+  background: var(--soft);
+  text-overflow: ellipsis;
+}
+.chat-model button {
+  width: 40px;
+  height: 40px;
+  font-size: 21px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.chat-log {
+  height: clamp(200px, 30vh, 360px);
+  overflow: auto;
+  margin: 14px 0;
+  padding: 0 4px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.chat-log > .muted {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  height: 100%;
+}
+.chat-log p {
+  white-space: pre-wrap;
+}
+.chat-question {
+  width: fit-content;
+  max-width: 88%;
+  background: var(--tint);
+  border-radius: 15px 15px 3px 15px;
+  padding: 9px 13px;
+  margin: 0 0 12px auto;
+}
+.chat-answer {
+  margin-bottom: 18px;
+}
+.chat-answer small {
+  color: var(--accent);
+  font-weight: 650;
+}
+.chat textarea {
+  display: block;
+  resize: vertical;
+  background: var(--soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.chat form .row {
+  margin-top: 10px;
+}
+.chat form small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .chat-model select {
+    font-size: 16px;
+  }
+}
