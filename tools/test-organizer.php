@@ -113,6 +113,9 @@ for ($i = 0; $i < 120; $i++) {
 }
 expect_desk(count($seen)===119,'same day stays fixed, full rotation without repeats');
 $layout = [[],['tasks'],[],['notes','money'],['news','markets','scripture','agenda']];
+$upgraded = home_layout($layout);
+expect_desk($upgraded[4] === [...$layout[4],'gemini','openai'] && $upgraded[1] === ['tasks'], 'upgrade existing layout');
+$layout[2] = ['openai','gemini'];
 expect_desk(home_layout($layout)===$layout, 'reorder all dashboard widgets');
 foreach ([null, [], [[],[],[],[],[]], [...HOME_LAYOUT,[]], [['tasks'],...array_slice(HOME_LAYOUT,1)], [['bogus'],...array_slice(HOME_LAYOUT,1)]] as $invalid) {
     try { home_layout($invalid);throw new Exception('invalid layout'); } catch (InvalidArgumentException $e) {}

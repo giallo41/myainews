@@ -30,7 +30,23 @@ function http_request($method,$url,$headers,$body,$timeout) {
         store_write('mock-ast',$rows);
         return [204,''];
     }
-    $payload = json_decode($body, true);
+    $payload = json_decode($body ?? '{}', true);
+    if ($method==='GET' && str_contains($url,'/models')) {
+        if (str_contains($url,'openai.com')) return [200,'{"data":[{"id":"gpt-4o-mini"},{"id":"gpt-test"},{"id":"gpt-image"}]}'];
+        return [200,'{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]}]}'];
+    }
+    if ($url==='https://api.openai.com/v1/responses') {
+        $turns=$payload['input'];
+        if ($payload['store']!==false || !in_array('Authorization: Bearer mock',$headers,true)) return [403,''];
+        if ($turns[0]['content']==='limit') return [429,''];
+        $text=$payload['model'].' '.implode(',',array_column($turns,'role'));
+        return [200,json_encode(['output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>$text]]]]])];
+    }
+    if (isset($payload['contents']) && !isset($payload['systemInstruction'])) {
+        if (!in_array('x-goog-api-key: mock',$headers,true)) return [403,''];
+        $text=implode(',',array_column($payload['contents'],'role'));
+        return [200,json_encode(['candidates'=>[['content'=>['parts'=>[['thought'=>true,'text'=>'hidden'],['text'=>$text]]]]]])];
+    }
     $instructions = $payload['messages'][0]['content'] ?? $payload['systemInstruction']['parts'][0]['text'];
     if (is_file(APP_ROOT.'/check-prompt') && (strpos($instructions, 'custom request') === false || strpos($instructions, 'keywords:') === false)) {
         throw new Exception('Missing prompt or output contract');
@@ -67,6 +83,7 @@ check todo-protected todos.php '로그인이 필요'
 check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
 check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
+check chat-protected 'chat.php?provider=openai' '로그인이 필요' -d '{}'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
 check ocr-protected receipt.php '로그인이 필요' -d '{}'
@@ -121,6 +138,12 @@ check ocr-image-required receipt.php '사진' -H 'X-Receipt: confirm' -d '{}'
 check empty archive.php '"items":[]'
 check invalid archive.php '공개된' -d '{"url":"file:///tmp/a"}'
 check model settings.php 'openai'
+check chat-models 'chat.php?provider=gemini' 'gemini-test'
+check chat-openai 'chat.php?provider=openai' '"text":"gpt-test user,assistant,user"' -d '{"model":"gpt-test","messages":["a","b","c"]}'
+check chat-gemini 'chat.php?provider=gemini' '"text":"user,model,user"' -d '{"model":"gemini-test","messages":["a","b","c"]}'
+check chat-role 'chat.php?provider=openai' '메시지' -d '{"model":"gpt-test","messages":[{"role":"system"}]}'
+check chat-invalid 'chat.php?provider=openai' '모델 목록' -d '{"model":"gpt-image","messages":["a"]}'
+check chat-limit 'chat.php?provider=openai' '한도' -d '{"model":"gpt-test","messages":["limit"]}'
 check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'
 touch public/check-prompt
 payload='{"url":"https://example.org/test","text":"A research paper on retrieval systems. This sample is long enough to exercise the full archive path without calling a paid API."}'

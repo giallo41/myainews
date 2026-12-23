@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const HOME_LAYOUT = [
-    ['markets'], ['agenda','tasks'], ['money','news'], ['scripture','notes'], [],
+    ['markets'], ['agenda','tasks'], ['money','news'], ['scripture','notes'], ['gemini','openai'],
 ];
 
 function home_layout(mixed $layout): array
@@ -18,6 +18,11 @@ function home_layout(mixed $layout): array
             if ($key === false) throw new InvalidArgumentException('중복되거나 알 수 없는 위젯입니다.');
             unset($remaining[$key]);
         }
+    }
+    // Preserve the existing seven widgets and their order on older dashboards.
+    if (array_values($remaining) === ['gemini','openai']) {
+        array_push($layout[4],'gemini','openai');
+        return $layout;
     }
     if ($remaining) throw new InvalidArgumentException('빠진 위젯이 있습니다.');
     return $layout;
@@ -47,7 +52,7 @@ function home_settings(string $today): array
         $state = store_update('daily-memory',fn($old)=>memory_draw($old,$verses,$today));
     }
     return [
-        'layout'=>store_read('widget-layout', HOME_LAYOUT),
+        'layout'=>home_layout(store_read('widget-layout', HOME_LAYOUT)),
         'defaults'=>HOME_LAYOUT,
         'verse'=>['ref'=>$state['ref'], 'text'=>$verses[$state['ref']]],
     ];

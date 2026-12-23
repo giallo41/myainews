@@ -55,6 +55,7 @@ function loginView() {
   $("layout-editor").close();
   $("todo-editor").close();
   resetTodos();
+  resetChats();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
@@ -118,6 +119,7 @@ async function start() {
   if (!state.logged) return;
   nav.hidden = false;
   renderSettings(settings);
+  startChats(settings.providers);
   showArchive(data);
   route();
 }
