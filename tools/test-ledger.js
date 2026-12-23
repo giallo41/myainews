@@ -12,3 +12,8 @@ assert.equal(ctx.byCategory(feb.filter(r=>r.kind!=='income'))[0][1],310);
 assert.equal(ctx.monthly(rows,'2024-03').length,0);
 assert.equal(ctx.monthly(rows,'2023-12').length,1);
 console.log('Monthly ledger checks passed');
+assert.equal(ctx.positionValue(2.5,{currency:'USD',price:99.50},1300),323375);
+assert.equal(ctx.positionValue(8,{currency:'KRW',price:53000}),424000);
+assert.equal(ctx.positionValue(2,{currency:'USD',price:9}),null);
+assert.equal(ctx.positionValue(1,null),null);
+console.log('Stock valuation checks passed');

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/stocks.php';
 
 function desk_string($value, int $max, bool $required = true): string
 {
@@ -33,6 +34,17 @@ function desk_record(array $input): array
     }
     if (!in_array($kind, ['expense','income','fixed','asset'], true)) {
         throw new InvalidArgumentException('지원하지 않는 항목입니다.');
+    }
+    if ($kind === 'asset' && !empty($input['market'])) {
+        $market = desk_string($input['market'], 2);
+        $ticker = stock_symbol($market, desk_string($input['ticker'] ?? '', 16));
+        $quantity = $input['quantity'] ?? null;
+        if ((!is_int($quantity) && !is_float($quantity)) || !is_finite($quantity)
+            || $quantity <= 0 || $quantity > 1000000000 || round($quantity, 8) != $quantity) {
+            throw new InvalidArgumentException('보유 수량을 0보다 크게, 소수점 8자리 이내로 입력하세요.');
+        }
+        $title = desk_string($input['title'] ?? '', 100, false) ?: $ticker;
+        return compact('kind','date','title','market','ticker','quantity') + ['category'=>'주식'];
     }
     $title = desk_string($input['title'] ?? '', 100);
     $category = desk_string($input['category'] ?? '', 32);

@@ -42,6 +42,7 @@ check(){
   echo "PASS $name"
 }
 check health health.php '"dataWritable":true'
+check quotes-protected 'stock.php?market=US&ticker=AAPL' '로그인이 필요'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
 check ocr-protected receipt.php '로그인이 필요' -d '{}'

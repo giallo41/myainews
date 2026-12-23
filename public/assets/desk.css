@@ -717,3 +717,61 @@ dialog select {
 #cashflow .row {
   margin-top: 8px;
 }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.brand:hover {
+  text-decoration: none;
+  color: var(--green);
+}
+#stock-status {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+#stock-message,
+#estimate {
+  font-size: 13px;
+  color: var(--muted);
+}
+#lookup,
+#reload-stocks,
+#estimate:not(:empty) {
+  margin-top: 10px;
+}
+#stock-fields {
+  background: var(--soft);
+  padding: 4px 13px 14px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+#ticker {
+  text-transform: uppercase;
+}
+.transaction .asset {
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  nav {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .bar h1 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 760px) {
+  nav {
+    gap: 15px;
+    scrollbar-width: thin;
+  }
+  .transaction {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .transaction > span {
+    display: none;
+  }
+}

@@ -44,3 +44,20 @@ expect_desk(!desk_change($rows,['action'=>'delete','id'=>$id]),'delete');
 foreach ([['months'=>0],['amount'=>0],['date'=>'2026-02-29'],['amount'=>1.5]] as $invalid) {
     try {desk_change([],$invalid+$input);throw new Exception('invalid input');} catch(InvalidArgumentException $e){}
 }
+
+$stock=['kind'=>'asset','market'=>'KS','ticker'=>'005930','quantity'=>3,'amount'=>123]+$input;
+$rows=desk_change([],$stock);
+$id=array_key_first($rows);
+expect_desk($rows[$id]['ticker']==='005930.KS' && !isset($rows[$id]['amount']), 'ticker and no manual override');
+$rows=desk_change($rows,['quantity'=>1.25,'id'=>$id]+$stock);
+expect_desk($rows[$id]['quantity']===1.25 && count($rows)===1, 'fractional shares');
+expect_desk(stock_symbol('KQ','247540.KQ')==='247540.KQ' && stock_symbol('US','brk.b')==='BRK-B','market notation');
+foreach ([['quantity'=>0],['quantity'=>-2],['ticker'=>'005930.KQ'],['ticker'=>'ABC/DEF'],['market'=>'ZZ']] as $invalid) {
+    try {desk_change([],$invalid+$stock);throw new Exception('invalid stock');} catch(InvalidArgumentException $e){}
+}
+$quote=['currency'=>'USD','symbol'=>'AAPL','regularMarketPrice'=>123,'regularMarketTime'=>time(),'instrumentType'=>'EQUITY'];
+expect_desk(stock_metadata($quote,'AAPL','US')['price']===123.0,'US quote');
+try {stock_metadata($quote,'005930.KS','KS'); throw new Exception('wrong quote');} catch(RuntimeException $e){}
+$rows=desk_change($rows,['kind'=>'asset','id'=>$id,'title'=>'예금','category'=>'예금','amount'=>50900]+$input);
+expect_desk(!isset($rows[$id]['ticker']) && $rows[$id]['amount']===50900, 'manual asset conversion');
+expect_desk(!desk_change($rows,['action'=>'delete','id'=>$id]), 'asset deletion');

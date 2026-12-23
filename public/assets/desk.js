@@ -477,14 +477,16 @@ function renderLedger() {
   }
   drawBars($("categories"), expenses);
   drawHistory(month);
-  const assets = desk.rows.filter((r) => r.kind === "asset");
+  const positions = desk.rows.filter((r) => r.kind === "asset").map(valueStock);
+  showStockStatus(positions);
+  const assets = positions.filter((r) => r.amount !== null);
   const total = sumMoney(assets);
   const pie = node("div", null, "pie"),
     legend = node("div", null, "legend");
   let percent = 0;
   const segments = [];
   byCategory(assets).forEach(([name, amount], i) => {
-    const part = (100 * amount) / total,
+    const part = total ? (100 * amount) / total : 0,
       color = palette[i % palette.length];
     segments.push(color + " " + percent + "% " + (percent + part) + "%");
     percent += part;
@@ -497,9 +499,15 @@ function renderLedger() {
   if (segments.length)
     pie.style.background = "conic-gradient(" + segments.join(",") + ")";
   const caption = node("div");
-  caption.append(node("small", "현재 평가액"), node("b", won(total)));
+  caption.append(
+    node(
+      "small",
+      assets.length === positions.length ? "현재 평가액" : "확인된 평가액",
+    ),
+    node("b", positions.length && !assets.length ? "—" : won(total)),
+  );
   pie.append(caption);
-  if (!assets.length)
+  if (!positions.length)
     legend.append(
       emptyLine("현금, 주식, 펀드, 채권, 연금 등의 현재 평가액을 등록하세요."),
     );
@@ -516,14 +524,16 @@ function renderLedger() {
           (!type || (r.kind === "income" ? "income" : "expense") === type) &&
           (r.title + " " + r.category).toLowerCase().includes(q),
       )
-    : desk.rows.filter((r) => r.kind === desk.tab).reverse();
+    : desk.tab === "asset"
+      ? positions.reverse()
+      : desk.rows.filter((r) => r.kind === desk.tab).reverse();
   const records = $("records");
   records.replaceChildren();
   if (!history)
     records.append(
       emptyLine(
         desk.tab === "asset"
-          ? "보유 자산 전체를 표시합니다. 기존 자산은 수정하여 현재 평가액을 갱신하세요."
+          ? "주식은 보유 수량과 시세로 평가합니다. 예금·채권·펀드 등은 항목을 눌러 평가액을 수정하세요."
           : "모든 반복 규칙을 표시합니다. 매월 지출 합계에는 예정된 고정비도 포함됩니다.",
       ),
       button(
@@ -540,19 +550,28 @@ function renderLedger() {
       node("b", r.title),
       node(
         "small",
-        (r.displayDate || r.date) +
-          " · " +
-          r.category +
-          (r.kind === "fixed"
-            ? " · 고정 " + (r.cycle ? r.cycle + "/" : "") + r.months + "개월"
-            : ""),
+        r.market
+          ? stockDescription(r)
+          : (r.displayDate || r.date) +
+              " · " +
+              r.category +
+              (r.kind === "fixed"
+                ? " · 고정 " +
+                  (r.cycle ? r.cycle + "/" : "") +
+                  r.months +
+                  "개월"
+                : ""),
       ),
     );
     line.append(
       info,
       node(
         "b",
-        (r.kind === "income" ? "+ " : history ? "− " : "") + won(r.amount),
+        r.amount === null
+          ? r.pending
+            ? "조회 중"
+            : "시세 미확인"
+          : (r.kind === "income" ? "+ " : history ? "− " : "") + won(r.amount),
         r.kind,
       ),
       node("span", "수정"),
@@ -621,6 +640,7 @@ function updateKind() {
       (x) => new Option(x, x),
     ),
   );
+  stockFields();
   $("scan").hidden = kind !== "expense" || !!desk.editId;
 }
 function editRecord(kind, record) {
@@ -637,6 +657,9 @@ function editRecord(kind, record) {
       : $("month").value;
   $("record-day").value =
     record?.date || (desk.today.startsWith(month) ? desk.today : month + "-01");
+  $("asset-mode").value = record?.market || "";
+  $("ticker").value = record?.ticker || "";
+  $("quantity").value = record?.quantity ?? "";
   $("months").value = record?.months || 12;
   for (const field of ["title", "category", "amount"])
     $("record-" + field).value = record?.[field] ?? "";
@@ -678,6 +701,28 @@ async function saveRecord(remove) {
     $("close-editor").disabled =
       true;
   try {
+    if (!remove && selectedMarket()) {
+      input.market = selectedMarket();
+      input.ticker = $("ticker").value.trim();
+      input.quantity = Number($("quantity").value);
+      const old = desk.rows.find((r) => r.id === input.id);
+      const same =
+        old?.market === input.market &&
+        stockKey(old.market, old.ticker) ===
+          stockKey(input.market, input.ticker);
+      await fetchStock(input.market, input.ticker);
+      const r = valueStock(input);
+      if (!r.quote && !same)
+        throw new Error(
+          "시세를 조회하지 못했습니다. 시장 및 티커를 확인하세요.",
+        );
+      if (
+        !input.title.trim() ||
+        (!same && old?.market && old.title === input.title)
+      )
+        input.title = (r.quote?.name || input.ticker).slice(0, 100);
+      input.date = desk.today;
+    }
     await change(input);
     if (!remove) {
       if (input.kind !== "asset") $("month").value = input.date.slice(0, 7);
