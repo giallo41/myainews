@@ -59,3 +59,22 @@ function wealthMonths(days, today, count) {
   }
   return [...groups.values()];
 }
+
+function wealthCalendar(today) {
+  const end = new Date(today.slice(0, 7) + "-01T00:00:00Z");
+  return Array.from({ length: 36 }, (_, i) => {
+    const date = new Date(end);
+    date.setUTCMonth(end.getUTCMonth() - 35 + i);
+    return date.toISOString().slice(0, 7);
+  });
+}
+
+function wealthRange(days, today, from, to) {
+  const groups = wealthMonths(days, today, 36);
+  const records = new Map(
+    groups.map((group) => [group[0].date.slice(0, 7), group]),
+  );
+  return wealthCalendar(today)
+    .filter((month) => month >= from && month <= to)
+    .map((month) => ({ month, records: records.get(month) || [] }));
+}
