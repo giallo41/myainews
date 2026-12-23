@@ -178,3 +178,22 @@ jobs:
           else
             echo "::notice::AST_PLAN_TOKEN missing. Keeping existing To-do configuration."
           fi
+
+      - name: Connect Notion daily notes over HTTPS
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          KEY: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          if [ -n "$NOTION_TOKEN" ]; then
+            printf '%s' "$NOTION_TOKEN" | curl --silent --show-error --fail --max-time 55 \
+              -H "X-Ingest-Token: $KEY" -H 'Content-Type: text/plain' --data-binary @- \
+              'https://mydimage.com/api/notion.php?configure=1' | python3 -c '
+          import json, sys
+          result = json.load(sys.stdin)
+          if not result.get("ok"): sys.exit("Notion token validation failed")
+          if not result.get("connected"): print("::warning::Check Notion content access for both parent pages")
+          else: print("Both Notion parent pages connected")
+          '
+          else
+            echo "::notice::NOTION_TOKEN missing. Keeping existing Notion configuration."
+          fi

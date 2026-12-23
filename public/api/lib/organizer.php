@@ -98,7 +98,16 @@ function desk_change(array $rows, array $input): array
         }
     } elseif ($action === 'save') {
         $row = desk_record($input);
-        if ($row['kind'] === 'note') $id = 'note-'.$row['date'];
+        if ($row['kind'] === 'note') {
+            $id = 'note-'.$row['date'];
+            if (isset($input['previous'])) {
+                foreach (['gratitude','work'] as $field) {
+                    if (($input['previous'][$field] ?? null) !== ($rows[$id][$field] ?? '')) {
+                        throw new InvalidArgumentException('다른 곳에서 노트가 변경됐습니다. 작성한 내용을 복사한 뒤 새로고침하세요.');
+                    }
+                }
+            }
+        }
         if (isset($rows[$id]) && $row['kind'] !== $rows[$id]['kind']) {
             throw new InvalidArgumentException('항목 종류를 변경할 수 없습니다.');
         }

@@ -1125,3 +1125,29 @@ button.wealth-group:focus-visible {
     font-size: 13px;
   }
 }
+
+.note-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.note-heading a,
+.note-sync {
+  font-size: 13px;
+  color: var(--green);
+}
+.note-sync details p {
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 10px;
+}
+.note-sync button {
+  margin: 5px 5px 0 0;
+}
+#daily .row {
+  flex-wrap: wrap;
+}
