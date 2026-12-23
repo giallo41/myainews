@@ -8,15 +8,15 @@
     <title>N's Agent · 개인 대시보드</title>
     <link rel="stylesheet" href="assets/style.css?v=12">
     <script src="assets/app.js?v=14" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=15">
-    <script src="assets/ledger.js?v=12" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=16">
+    <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
     <script src="assets/wealth.js?v=12" defer></script>
     <link rel="stylesheet" href="assets/todo.css?v=13">
     <script src="assets/todo.js?v=13" defer></script>
     <link rel="stylesheet" href="assets/home.css?v=15">
     <script src="assets/home.js?v=14" defer></script>
-    <script src="assets/desk.js?v=14" defer></script>
+    <script src="assets/desk.js?v=16" defer></script>
   </head>
   <body>
     <header>
@@ -401,6 +401,17 @@
               placeholder="내역·카테고리 검색"
               aria-label="가계부 검색">
           </div>
+          <section id="fixed-forecast" aria-labelledby="forecast-title" hidden>
+            <div class="row">
+              <div>
+                <h3 id="forecast-title">예상 고정 지출</h3>
+                <small>이번 달 포함 6개월 합계</small>
+                <strong id="forecast-total" aria-live="polite"></strong>
+              </div>
+              <select id="fixed-category" aria-label="고정 지출 카테고리별 6개월 합계"></select>
+            </div>
+            <div id="forecast-bars"></div>
+          </section>
           <div id="records"></div>
         </section>
       </section>

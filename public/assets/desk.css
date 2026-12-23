@@ -1074,3 +1074,54 @@ button.wealth-group:focus-visible {
     flex: auto;
   }
 }
+
+#fixed-forecast {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#fixed-forecast .row {
+  flex-wrap: wrap;
+}
+#fixed-category {
+  width: auto;
+  max-width: 100%;
+}
+#forecast-total {
+  margin-left: 8px;
+  color: var(--green);
+  font-size: 20px;
+}
+#forecast-bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+  margin-top: 18px;
+  font-size: 14px;
+}
+#forecast-bars .meter {
+  margin: 0;
+  height: 12px;
+}
+#forecast-bars b {
+  text-align: right;
+}
+#forecast-bars > span:first-child,
+#forecast-bars b:first-of-type {
+  color: var(--green);
+  font-weight: 700;
+}
+#forecast-bars .meter:first-of-type span {
+  background: var(--green);
+}
+@media (max-width: 540px) {
+  #fixed-category {
+    width: 100%;
+  }
+  #forecast-bars {
+    gap: 12px 8px;
+    font-size: 13px;
+  }
+}

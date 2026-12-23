@@ -35,6 +35,16 @@ function byCategory(rows) {
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
+function fixedForecast(rows, today) {
+  const rules = rows.filter((r) => r.kind === "fixed");
+  const date = new Date(today.slice(0, 7) + "-01T00:00:00Z");
+  return Array.from({ length: 6 }, () => {
+    const month = date.toISOString().slice(0, 7);
+    date.setUTCMonth(date.getUTCMonth() + 1);
+    return { month, entries: monthly(rules, month) };
+  });
+}
+
 // Round once, after converting the entire position to KRW.
 function positionValue(quantity, quote, rate) {
   if (!(quantity > 0 && quote?.price > 0)) return null;
