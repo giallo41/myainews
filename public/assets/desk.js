@@ -478,14 +478,19 @@ function renderLedger() {
   }
   drawBars($("categories"), expenses);
   drawHistory(month);
-  const positions = desk.rows.filter((r) => r.kind === "asset").map(valueStock);
+  const allPositions = desk.rows
+    .filter((r) => r.kind === "asset")
+    .map(valueStock);
+  const positions = allPositions.filter((r) => matchesAssetGroup(r.category));
+  $("portfolio-title").textContent = groupLabels[activeGroup] || "전체 자산";
   showStockStatus(positions);
   const assets = positions.filter((r) => r.amount !== null);
   const total = sumMoney(assets);
   const debt = sumMoney(desk.rows.filter((r) => r.kind === "loan"));
   $("debt").textContent = won(debt);
-  $("net").textContent =
-    positions.length === assets.length ? won(total - debt) : "평가 대기";
+  $("net").textContent = allPositions.some((r) => r.amount === null)
+    ? "평가 대기"
+    : won(sumMoney(allPositions) - debt);
   const pie = node("div", null, "pie"),
     legend = node("div", null, "legend");
   let percent = 0;
@@ -514,7 +519,7 @@ function renderLedger() {
   pie.append(caption);
   if (!positions.length)
     legend.append(
-      emptyLine("현금, 주식, 펀드, 채권, 연금 등의 현재 평가액을 등록하세요."),
+      emptyLine("이 분류에 등록된 자산이 없습니다. ＋ 자산을 눌러 추가하세요."),
     );
   $("allocation").replaceChildren(pie, legend);
   const history = desk.tab === "history";
@@ -530,7 +535,7 @@ function renderLedger() {
           (r.title + " " + r.category).toLowerCase().includes(q),
       )
     : desk.tab === "asset"
-      ? positions.reverse()
+      ? allPositions.reverse()
       : desk.rows.filter((r) => r.kind === desk.tab).reverse();
   const records = $("records");
   records.replaceChildren();
@@ -623,7 +628,18 @@ const suggestions = {
     "자동차대출",
     "기타",
   ],
-  asset: ["현금", "예금", "주식", "펀드", "채권", "연금", "부동산", "기타"],
+  asset: [
+    "현금",
+    "예금",
+    "주식",
+    "펀드",
+    "채권",
+    "연금",
+    "부동산",
+    "토지",
+    "차량",
+    "기타",
+  ],
 };
 function updateKind() {
   const kind = $("record-kind").value;
@@ -677,6 +693,9 @@ function editRecord(kind, record) {
   $("months").value = record?.months || 12;
   for (const field of ["title", "category", "amount"])
     $("record-" + field).value = record?.[field] ?? "";
+  if (!record && kind === "asset")
+    $("record-category").value =
+      { property: "부동산", vehicle: "차량" }[activeGroup] || "";
   $("remove-record").hidden = !record;
   updateKind();
   $("editor").showModal();
@@ -689,6 +708,10 @@ $("new-record").onclick = () =>
   editRecord(desk.tab === "history" ? "expense" : desk.tab);
 $("quick-expense").onclick = () => editRecord("expense");
 $("new-loan").onclick = () => editRecord("loan");
+$("asset-shortcuts").onclick = (event) => {
+  if (event.target.matches("button"))
+    $("record-category").value = event.target.textContent;
+};
 $("new-asset").onclick = () => editRecord("asset");
 $("close-editor").onclick = () => $("editor").close();
 async function saveRecord(remove) {
