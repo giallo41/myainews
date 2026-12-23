@@ -76,7 +76,7 @@ check layout-invalid organizer.php '위젯' -d '{"action":"layout","layout":[[],
 check layout-save organizer.php '"layout":[["tasks"]' -d '{"action":"layout","layout":[["tasks"],["markets","agenda"],["money","news"],["scripture","notes"],[]]}'
 check layout-load organizer.php '"layout":[["tasks"]'
 check layout-reset organizer.php '"layout":[["markets"]' -d '{"action":"layout","layout":[["markets"],["agenda","tasks"],["money","news"],["scripture","notes"],[]]}'
-check category-list organizer.php '"income":["급여","이자","배당","연금","기타"],"expense":["장보기","외식","카페","쇼핑","생활","교통","유틸리티","차량운영","보험","투자","저축","문화","SW구독","기타"]'
+check category-list organizer.php '"income":["급여","이자","배당","연금","기타"],"expense":["장보기","외식","카페","쇼핑","생활","교통","유틸리티","차량운영","보험","기부헌금","투자","저축","문화","SW구독","기타"]'
 check loan organizer.php '"kind":"loan"' -d '{"action":"save","kind":"loan","title":"대출","category":"기타","amount":300,"date":"2026-01-01"}'
 check negative-net wealth.php '"net":-300' -d '{}'
 loanId=$(php -r 'require "public/api/_bootstrap.php"; echo array_key_first(store_read("organizer"));')
