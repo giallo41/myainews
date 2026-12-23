@@ -13,6 +13,20 @@ APP_PASSWORD=test-pass OPENAI_API_KEY=mock GEMINI_API_KEY=mock INGEST_TOKEN=test
 cat > public/api/lib/http.php <<'PHP'
 <?php
 function http_request($method,$url,$headers,$body,$timeout) {
+    if (str_starts_with($url,'https://ast-plan.teia.kr/api/todos')) {
+        if (!in_array('Authorization: Bearer mock-ast', $headers, true)) return [401,''];
+        $rows=store_read('mock-ast',[]);
+        if ($method==='GET') return [200,json_encode(array_values($rows))];
+        $id=basename($url);
+        if ($method==='POST') {
+            $id=(string)(count($rows)+1);
+            $rows[$id]=['id'=>$id,'done'=>false]+json_decode($body,true);
+        } elseif ($method==='PATCH') {
+            $rows[$id]=array_replace($rows[$id],json_decode($body,true));
+        } elseif ($method==='DELETE') unset($rows[$id]);
+        store_write('mock-ast',$rows);
+        return [204,''];
+    }
     $payload = json_decode($body, true);
     $instructions = $payload['messages'][0]['content'] ?? $payload['systemInstruction']['parts'][0]['text'];
     if (is_file(APP_ROOT.'/check-prompt') && (strpos($instructions, 'custom request') === false || strpos($instructions, 'keywords:') === false)) {
@@ -46,6 +60,8 @@ check quotes-protected 'stock.php?market=US&ticker=AAPL' '로그인이 필요'
 check wealth-protected wealth.php '로그인이 필요' -d '{}'
 check daily-protected 'wealth.php?daily=1' 'Unauthorized' -d '{}'
 check daily 'wealth.php?daily=1' '{"ok":true}' -H 'X-Ingest-Token: test-token' -d '{}'
+check todo-protected todos.php '로그인이 필요'
+check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
 check ocr-protected receipt.php '로그인이 필요' -d '{}'
@@ -61,6 +77,16 @@ check negative-net wealth.php '"net":-300' -d '{}'
 loanId=$(php -r 'require "public/api/_bootstrap.php"; echo array_key_first(store_read("organizer"));')
 check remove-loan organizer.php '"items":[]' -d "{\"action\":\"delete\",\"id\":\"$loanId\"}"
 check after-payoff wealth.php '"net":0' -d '{}'
+check todo-local todos.php '"connected":false'
+check bad-token 'todos.php?configure=1' '토큰' -H 'X-Ingest-Token: test-token' -d 'invalid'
+check todo-setup 'todos.php?configure=1' '"ok":true' -H 'X-Ingest-Token: test-token' -d 'mock-ast'
+check todo-create todos.php '"ok":true' -d '{"action":"create","title":"test","due_date":"2026-12-23","due_time":"15:00","priority":3}'
+check todo-read todos.php '"title":"test"'
+check todo-invalid todos.php '시간' -d '{"action":"edit","id":"1","due_time":"25:01"}'
+check todo-patch todos.php '"ok":true' -d '{"action":"edit","id":"1","done":true}'
+check todo-done todos.php '"done":true'
+check todo-remove todos.php '"ok":true' -d '{"action":"delete","id":"1"}'
+check todo-empty todos.php '"items":[]'
 check tasks organizer.php '"kind":"todo"' -d '{"action":"tasks","title":"회의 준비","date":"2025-01-01"}'
 check note organizer.php '테스트' -d '{"action":"save","kind":"note","gratitude":"테스트","date":"2025-01-01"}'
 check invalid-entry organizer.php '금액' -d '{"action":"save","kind":"income","date":"2026-01-01","category":"급여","amount":-1,"title":"test"}'

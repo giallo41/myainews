@@ -1,14 +1,15 @@
 <?php
 declare(strict_types=1);
 
-function agenda_days(string $ics, DateTimeImmutable $today): array
+function agenda_days(string $ics, DateTimeImmutable $today, int $count = 2): array
 {
     require_once __DIR__.'/../vendor/autoload.php';
     $zone = $today->getTimezone();
     $calendar = Sabre\VObject\Reader::read($ics, Sabre\VObject\Reader::OPTION_FORGIVING);
     if ($calendar->name !== 'VCALENDAR') throw new RuntimeException('Invalid feed');
-    $days = [$today->format('Y-m-d')=>[], $today->modify('+1 day')->format('Y-m-d')=>[]];
-    $calendar = $calendar->expand($today->modify('-1 day'), $today->modify('+3 days'), $zone);
+    $days = [];
+    for ($i=0;$i<$count;$i++) $days[$today->modify("+$i days")->format('Y-m-d')] = [];
+    $calendar = $calendar->expand($today->modify('-1 day'), $today->modify('+'.($count+1).' days'), $zone);
     foreach ($calendar->select('VEVENT') as $event) {
         if (!isset($event->DTSTART) || (string)$event->STATUS === 'CANCELLED') continue;
         $all = !$event->DTSTART->hasTime();

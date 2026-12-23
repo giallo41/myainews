@@ -6,13 +6,15 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>N's Agent · 개인 대시보드</title>
-    <link rel="stylesheet" href="assets/style.css?v=11">
-    <script src="assets/app.js?v=11" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=11">
-    <script src="assets/ledger.js?v=11" defer></script>
-    <script src="assets/stocks.js?v=11" defer></script>
-    <script src="assets/wealth.js?v=11" defer></script>
-    <script src="assets/desk.js?v=11" defer></script>
+    <link rel="stylesheet" href="assets/style.css?v=12">
+    <script src="assets/app.js?v=12" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=12">
+    <script src="assets/ledger.js?v=12" defer></script>
+    <script src="assets/stocks.js?v=12" defer></script>
+    <script src="assets/wealth.js?v=12" defer></script>
+    <link rel="stylesheet" href="assets/todo.css?v=12">
+    <script src="assets/todo.js?v=12" defer></script>
+    <script src="assets/desk.js?v=12" defer></script>
   </head>
   <body>
     <header>
@@ -31,6 +33,7 @@
         </h1>
         <nav hidden>
           <a href="#home">대시보드</a>
+          <a href="#todo">To-do</a>
           <a href="#ledger">가계부</a>
           <a href="#news">뉴스</a>
           <a href="#stats">키워드 통계</a>
@@ -121,16 +124,12 @@
             <section class="card panel">
               <div class="row">
                 <h3 data-icon="check">오늘 할 일</h3>
-                <a
-                  href="https://ast-plan.teia.kr/#/todo"
-                  target="_blank"
-                  rel="noopener"
-                  >AST 플래너 ↗</a
-                >
+                <a href="#todo">To-do 전체 →</a>
               </div>
               <p id="progress"></p>
               <div class="meter"><span id="done"></span></div>
               <div id="tasks"></div>
+              <small id="task-status" role="status"></small>
               <form id="task-form" class="row">
                 <textarea
                   id="task-input"
@@ -231,6 +230,69 @@
           </div>
         </div>
       </section>
+      <section id="todo" hidden aria-label="To-do 관리">
+        <div class="todo-side">
+          <form id="todo-quick" class="card">
+            <input type="text" id="quick-title" aria-label="할 일 빠른 입력" maxlength="200" placeholder="할 일 입력 후 Enter" required>
+            <div class="row"><details><summary>입력 도움말</summary>
+              <p>예) 주간 보고 내일 오후 3시 !높음</p>
+              <p>오늘, 내일, YYYY-MM-DD, HH:MM, !높음, !보통, !낮음을 사용할 수 있습니다. 날짜를 생략하면 오늘로 등록합니다.</p>
+            </details><button class="outline" type="submit">추가</button></div>
+          </form>
+          <section class="card">
+            <div class="row"><h3>오늘 할 일</h3><small id="todo-count"></small></div>
+            <progress id="todo-progress" aria-label="오늘 완료율" max="1" value="0"></progress>
+            <div id="todo-today"></div>
+          </section>
+          <section class="card" id="late-card"><h3>지난 마감</h3><div id="todo-late"></div></section>
+          <section class="card">
+            <div class="row"><h3>다가오는 마감</h3><small>7일 이내</small></div>
+            <div id="todo-soon"></div>
+          </section>
+          <section class="card"><h3>마감일 없음</h3><div id="todo-later"></div></section>
+        </div>
+        <div class="todo-main">
+          <div class="row"><h2>To Do</h2><button type="button" class="primary" id="add-todo">＋ 할 일 추가</button></div>
+          <div class="row todo-state"><span id="todo-status" role="status"></span><button type="button" id="sync-todos">새로고침</button></div>
+          <p>빈칸을 누르면 해당 날짜에 추가합니다. 할 일을 다른 날짜로 끌어 마감일을 변경하세요.</p>
+          <section class="card todo-board">
+            <div class="row todo-controls">
+              <div class="row">
+                <button type="button" id="todo-prev" aria-label="이전 달" class="outline">‹</button>
+                <button type="button" id="todo-next" aria-label="다음 달" class="outline">›</button>
+                <h3 id="todo-month">월간 달력</h3>
+                <button type="button" id="todo-now" class="outline">오늘</button>
+              </div>
+              <div class="row">
+                <label><input type="checkbox" id="todo-events"> 팀 일정 함께 보기</label>
+                <label><input type="checkbox" id="todo-show" checked> 완료한 일 보기</label>
+              </div>
+            </div>
+            <div id="todo-stats"></div>
+            <div class="todo-scroll"><div id="todo-grid"></div></div>
+            <div class="row todo-legend"><span>마감일 기준</span><span>🔴 높음　🟠 보통　🔵 낮음</span></div>
+          </section>
+          <a href="https://ast-plan.teia.kr/#/todo" target="_blank" rel="noopener noreferrer">AST Plan에서 열기 ↗</a>
+        </div>
+      </section>
+      <dialog id="todo-editor" aria-labelledby="todo-heading">
+        <form id="todo-edit">
+          <div class="row"><h2 id="todo-heading">할 일 추가</h2><button id="todo-close" type="button" aria-label="닫기">×</button></div>
+          <label for="todo-title">내용</label><input type="text" id="todo-title" maxlength="200" required>
+          <div class="todo-dates">
+            <label>마감일<input type="date" id="todo-date" min="2000-01-01" max="2099-12-31"></label>
+            <label>시간<input type="time" id="todo-time"></label>
+          </div>
+          <label for="todo-priority">우선순위</label>
+          <select id="todo-priority"><option value="0">없음</option><option value="3">높음</option><option value="2">보통</option><option value="1">낮음</option></select>
+          <label for="todo-memo">메모</label><textarea id="todo-memo" rows="3" maxlength="5000"></textarea>
+          <div id="todo-links"></div>
+          <label id="todo-url-field">문서 연결 · 완료한 일은 결과로 연결<input type="url" id="todo-url" maxlength="2048" placeholder="https://"></label>
+          <label id="todo-finished"><input id="todo-done" type="checkbox"> 완료</label>
+          <p id="todo-error" role="alert"></p>
+          <div class="row"><button type="button" id="todo-delete">삭제</button><button class="primary" type="submit">저장</button></div>
+        </form>
+      </dialog>
       <section id="ledger" class="desk" hidden aria-label="가계부">
         <div class="desk-heading row">
           <h2>가계부</h2>
