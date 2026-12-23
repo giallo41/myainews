@@ -49,3 +49,17 @@ const portfolio=ctx.assetTotals({'외화 · USD':100,'외화 · EUR':200,주식:
 assert.equal(portfolio.foreign,300);
 assert.equal(portfolio.liquid,300);
 console.log("Foreign cash checks passed");
+
+const forecast = ctx.fixedForecast([
+  ...rows,
+  {kind:'fixed',date:'2024-02-01',amount:50,months:2,category:'보험'},
+  {kind:'fixed',date:'2023-11-30',amount:99,months:1,category:'종료'},
+  {kind:'fixed',date:'2024-06-01',amount:99,months:1,category:'예정'},
+], '2023-12-31');
+assert.deepEqual(Array.from(forecast,d=>d.month),['2023-12','2024-01','2024-02','2024-03','2024-04','2024-05']);
+assert.deepEqual(Array.from(forecast,d=>ctx.sumMoney(d.entries)),[100,100,150,50,0,0]);
+const projected=forecast.flatMap(d=>d.entries);
+assert.equal(ctx.sumMoney(projected),400);
+assert.equal(new Map(ctx.byCategory(projected)).get('보험'),100);
+assert.equal(ctx.fixedForecast([], '2024-01-31').length,6);
+console.log('Fixed expense forecast checks passed');

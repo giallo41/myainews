@@ -413,6 +413,39 @@ function drawHistory(month) {
   legend.append(node("small", "● 수입"), node("small", "● 지출"));
   $("cashflow").append(legend);
 }
+function drawFixedForecast(rules) {
+  const forecast = fixedForecast(rules, desk.today);
+  const entries = forecast.flatMap((d) => d.entries);
+  const totals = new Map(byCategory(entries));
+  const filter = $("fixed-category");
+  const selected = filter.value;
+  const categories = [...new Set(rules.map((r) => r.category))].sort((a, b) =>
+    a.localeCompare(b, "ko"),
+  );
+  filter.replaceChildren(
+    new Option("전체 카테고리", ""),
+    ...categories.map((name) =>
+      new Option(name + " · " + won(totals.get(name) || 0), name),
+    ),
+  );
+  if (categories.includes(selected)) filter.value = selected;
+  const matches = (r) => !filter.value || r.category === filter.value;
+  const amounts = forecast.map((d) => sumMoney(d.entries.filter(matches)));
+  const max = Math.max(1, ...amounts);
+  $("forecast-total").textContent = won(sumMoney(entries.filter(matches)));
+  const chart = $("forecast-bars");
+  chart.replaceChildren();
+  forecast.forEach(({ month }, i) => {
+    const track = node("div", null, "meter");
+    const bar = node("span");
+    bar.style.width = (100 * amounts[i]) / max + "%";
+    track.append(bar);
+    chart.append(node("span", month.replace("-", ".")), track, node("b", won(amounts[i])));
+  });
+  return rules.filter(matches);
+}
+$("fixed-category").onchange = renderLedger;
+
 function renderLedger() {
   const month = $("month").value || desk.today.slice(0, 7);
   const rows = monthly(desk.rows, month);
@@ -492,7 +525,7 @@ function renderLedger() {
     b.setAttribute("aria-pressed", String(b.dataset.tab === desk.tab));
   const type = $("filter-type").value,
     q = $("find-record").value.trim().toLowerCase();
-  const items = history
+  let items = history
     ? rows.filter(
         (r) =>
           (!type || (r.kind === "income" ? "income" : "expense") === type) &&
@@ -501,6 +534,8 @@ function renderLedger() {
     : desk.tab === "asset"
       ? allPositions.reverse()
       : desk.rows.filter((r) => r.kind === desk.tab).reverse();
+  $("fixed-forecast").hidden = desk.tab !== "fixed";
+  if (desk.tab === "fixed") items = drawFixedForecast(items);
   const records = $("records");
   records.replaceChildren();
   if (!history)
@@ -510,7 +545,7 @@ function renderLedger() {
           ? "주식은 시세로, USD·EUR 잔액은 조회한 환율로 원화 평가합니다. 예금·채권·펀드 등은 항목을 눌러 평가액을 수정하세요."
           : desk.tab === "loan"
             ? "남은 원금을 입력하세요. 상환 후 잔액을 수정하고 완납 시 0원으로 표시할 수 있습니다. 월별 지출에는 별도로 기록하세요."
-            : "모든 반복 규칙을 표시합니다. 매월 지출 합계에는 예정된 고정비도 포함됩니다.",
+            : "목록에는 종료된 항목도 표시됩니다. 그래프에는 각 항목의 반복 기간만 반영됩니다.",
       ),
       button(
         {
@@ -669,6 +704,8 @@ function editRecord(kind, record) {
     $("record-category").value = "";
     $("record-amount").value = "";
   }
+  if (!record && kind === "fixed" && desk.tab === "fixed")
+    $("record-category").value = $("fixed-category").value;
   if (!record && kind === "asset")
     $("record-category").value =
       { property: "부동산", vehicle: "차량" }[activeGroup] || "";
@@ -760,6 +797,8 @@ async function saveRecord(remove) {
         : input.kind === "fixed" && desk.tab === "fixed"
           ? "fixed"
           : "history";
+      if (desk.tab === "fixed" && $("fixed-category").value !== input.category)
+        $("fixed-category").value = "";
       $("filter-type").value = $("find-record").value = "";
     }
     renderLedger();
