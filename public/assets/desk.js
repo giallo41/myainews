@@ -481,6 +481,10 @@ function renderLedger() {
   showStockStatus(positions);
   const assets = positions.filter((r) => r.amount !== null);
   const total = sumMoney(assets);
+  const debt = sumMoney(desk.rows.filter((r) => r.kind === "loan"));
+  $("debt").textContent = won(debt);
+  $("net").textContent =
+    positions.length === assets.length ? won(total - debt) : "평가 대기";
   const pie = node("div", null, "pie"),
     legend = node("div", null, "legend");
   let percent = 0;
@@ -534,10 +538,16 @@ function renderLedger() {
       emptyLine(
         desk.tab === "asset"
           ? "주식은 보유 수량과 시세로 평가합니다. 예금·채권·펀드 등은 항목을 눌러 평가액을 수정하세요."
-          : "모든 반복 규칙을 표시합니다. 매월 지출 합계에는 예정된 고정비도 포함됩니다.",
+          : desk.tab === "loan"
+            ? "남은 원금을 입력하세요. 상환 후 잔액을 수정하고 완납 시 0원으로 표시할 수 있습니다. 월별 지출에는 별도로 기록하세요."
+            : "모든 반복 규칙을 표시합니다. 매월 지출 합계에는 예정된 고정비도 포함됩니다.",
       ),
       button(
-        desk.tab === "asset" ? "＋ 자산 등록" : "＋ 고정 지출 등록",
+        {
+          asset: "＋ 자산 등록",
+          loan: "＋ 대출 등록",
+          fixed: "＋ 고정 지출 등록",
+        }[desk.tab],
         "outline",
         () => editRecord(desk.tab),
       ),
@@ -618,19 +628,36 @@ const suggestions = {
   ],
   fixed: ["주거", "공과금", "통신", "보험", "구독", "교육", "기타"],
   income: ["급여", "사업", "이자", "배당", "기타"],
+  loan: [
+    "주택담보대출",
+    "전세대출",
+    "신용대출",
+    "학자금대출",
+    "자동차대출",
+    "기타",
+  ],
   asset: ["현금", "예금", "주식", "펀드", "채권", "연금", "부동산", "기타"],
 };
 function updateKind() {
   const kind = $("record-kind").value;
+  $("record-amount").min = kind === "loan" ? "0" : "1";
   $("repeat").hidden = $("months").disabled = kind !== "fixed";
   $("day-label").textContent =
-    kind === "fixed" ? "시작일" : kind === "asset" ? "평가기준일" : "날짜";
+    kind === "fixed"
+      ? "시작일"
+      : kind === "loan"
+        ? "잔액 기준일"
+        : kind === "asset"
+          ? "평가기준일"
+          : "날짜";
   $("amount-label").textContent =
     kind === "fixed"
       ? "매월 금액 (원)"
       : kind === "asset"
         ? "현재 평가액 (원)"
-        : "금액 (원)";
+        : kind === "loan"
+          ? "남은 대출 원금 (원)"
+          : "금액 (원)";
   $("suggestions").replaceChildren(
     ...Array.from(
       new Set([
@@ -652,7 +679,7 @@ function editRecord(kind, record) {
   $("record-kind").value = kind;
   $("record-kind").disabled = !!record;
   const month =
-    $("ledger").hidden || kind === "asset"
+    $("ledger").hidden || ["asset", "loan"].includes(kind)
       ? desk.today.slice(0, 7)
       : $("month").value;
   $("record-day").value =
@@ -674,6 +701,7 @@ $("record-kind").onchange = () => {
 $("new-record").onclick = () =>
   editRecord(desk.tab === "history" ? "expense" : desk.tab);
 $("quick-expense").onclick = () => editRecord("expense");
+$("new-loan").onclick = () => editRecord("loan");
 $("new-asset").onclick = () => editRecord("asset");
 $("close-editor").onclick = () => $("editor").close();
 async function saveRecord(remove) {
@@ -724,14 +752,15 @@ async function saveRecord(remove) {
       input.date = desk.today;
     }
     await change(input);
+    if (["asset", "loan"].includes(input.kind)) saveWealth();
     if (!remove) {
-      if (input.kind !== "asset") $("month").value = input.date.slice(0, 7);
-      desk.tab =
-        input.kind === "asset"
-          ? "asset"
-          : input.kind === "fixed" && desk.tab === "fixed"
-            ? "fixed"
-            : "history";
+      if (!["asset", "loan"].includes(input.kind))
+        $("month").value = input.date.slice(0, 7);
+      desk.tab = ["asset", "loan"].includes(input.kind)
+        ? input.kind
+        : input.kind === "fixed" && desk.tab === "fixed"
+          ? "fixed"
+          : "history";
       $("filter-type").value = $("find-record").value = "";
     }
     renderLedger();

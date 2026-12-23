@@ -6,12 +6,13 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>N's Agent · 개인 대시보드</title>
-    <link rel="stylesheet" href="assets/style.css?v=6">
-    <script src="assets/app.js?v=6" defer></script>
-    <link rel="stylesheet" href="assets/desk.css?v=6">
-    <script src="assets/ledger.js?v=6" defer></script>
-    <script src="assets/stocks.js?v=6" defer></script>
-    <script src="assets/desk.js?v=6" defer></script>
+    <link rel="stylesheet" href="assets/style.css?v=7">
+    <script src="assets/app.js?v=7" defer></script>
+    <link rel="stylesheet" href="assets/desk.css?v=7">
+    <script src="assets/ledger.js?v=7" defer></script>
+    <script src="assets/stocks.js?v=7" defer></script>
+    <script src="assets/wealth.js?v=7" defer></script>
+    <script src="assets/desk.js?v=7" defer></script>
   </head>
   <body>
     <header>
@@ -256,14 +257,19 @@
             </div>
             <div id="categories"></div>
           </section>
-          <section class="card panel">
+          <section class="card panel" id="portfolio">
             <div class="row">
-              <h3 data-icon="pie">전체 자산</h3>
+              <h3 data-icon="pie"><button id="open-wealth" type="button" aria-haspopup="dialog">전체 자산 <small>추이 보기 ›</small></button></h3>
+              <button class="outline" type="button" id="new-loan">＋ 대출</button>
               <button class="outline" type="button" id="new-asset">
                 ＋ 자산
               </button>
             </div>
             <div id="allocation"></div>
+            <div id="balance">
+              <div><small>대출 잔액</small><b id="debt"></b></div>
+              <div><small>순자산</small><strong id="net"></strong></div>
+            </div>
             <div id="stock-status" hidden>
               <p id="stock-message" role="status"></p>
               <button type="button" id="reload-stocks" class="outline">시세 다시 확인</button>
@@ -288,6 +294,7 @@
             <button type="button" data-tab="asset" aria-pressed="false">
               자산 관리
             </button>
+            <button type="button" data-tab="loan" aria-pressed="false">대출 관리</button>
           </div>
           <div class="row" id="history-controls">
             <select id="filter-type" aria-label="수입 지출 필터">
@@ -303,6 +310,27 @@
           <div id="records"></div>
         </section>
       </section>
+      <dialog id="wealth" aria-labelledby="wealth-title">
+        <div class="row">
+          <h2 id="wealth-title">자산 변화</h2>
+          <button type="button" id="close-wealth" aria-label="닫기">×</button>
+        </div>
+        <div class="row">
+          <select id="wealth-metric" aria-label="차트 항목">
+            <option value="net">순자산</option>
+            <option value="gross">전체 자산</option>
+            <option value="debt">대출 잔액</option>
+          </select>
+          <select id="wealth-period" aria-label="조회 기간">
+            <option value="6">6개월</option>
+            <option value="12">1년</option>
+            <option value="24">2년</option>
+            <option value="36" selected>3년</option>
+          </select>
+        </div>
+        <div id="wealth-content" aria-live="polite"></div>
+        <p>매일 한국 시간 기준 마지막으로 확인한 평가액을 보관합니다. 월별 금액은 해당 월의 마지막 기록이며, 시세가 누락된 날은 건너뜁니다.</p>
+      </dialog>
       <dialog id="editor" aria-labelledby="editor-title">
         <form id="record-form">
           <div class="row">
@@ -315,6 +343,7 @@
             <option value="income">수입</option>
             <option value="fixed">매월 고정 지출</option>
             <option value="asset">보유 자산</option>
+            <option value="loan">대출 잔액</option>
           </select>
           <div id="asset-fields" hidden>
             <label for="asset-mode">평가 방식</label>

@@ -1,0 +1,16 @@
+name: Daily portfolio valuation
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save daily balances
+        env:
+          TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --max-time 90 --retry 2 -X POST \
+            -H "X-Ingest-Token: $TOKEN" 'https://mydimage.com/api/wealth.php?daily=1' | grep -q '"ok":true'
