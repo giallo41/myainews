@@ -12,14 +12,19 @@ $active = recovery_available(login_credentials());
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>비밀번호 재설정 · AI News</title>
+  <title>비밀번호 재설정 · N's Agent</title>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/agent-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/agent.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="N's Agent">
   <link rel="stylesheet" href="assets/style.css?v=4">
   <script src="assets/reset.js" defer></script>
 </head>
 <body>
   <main>
     <section class="card narrow">
-      <h1>AI News · 비밀번호 재설정</h1>
+      <h1>N's Agent · 비밀번호 재설정</h1>
       <?php if ($active): ?>
       <form id="reset" method="post">
         <label for="code">이메일로 받은 임시 비밀번호</label>
