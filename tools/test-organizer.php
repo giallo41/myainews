@@ -79,3 +79,23 @@ expect_desk(wealth_history($days,'2026-12-23',null)===$days,'incomplete price pr
 $empty = wealth_snapshot([],fn()=>null,fn()=>null);
 $days = wealth_history($days,'2026-12-23',$empty);
 expect_desk(count($days)===2 && $days['2026-12-23']['net']===0 && $days['2024-01-01']['net']===-31600,'last daily balance and deletion');
+
+$usd = ['kind'=>'asset','currency'=>'USD','balance'=>100.25,'amount'=>1]+$input;
+$eur = ['currency'=>'EUR','balance'=>20]+$usd;
+$wallet = desk_change([], $usd);
+$cashId = array_key_first($wallet);
+expect_desk(!isset($wallet[$cashId]['amount']) && $wallet[$cashId]['balance']===100.25,'preserve foreign balance without manual KRW');
+$wallet = desk_change($wallet, $eur);
+$wallet = desk_change($wallet, ['market'=>'US','ticker'=>'AAPL','quantity'=>2]+$stock);
+$wallet = desk_change($wallet, $loan);
+$calls = [];
+$valuation = wealth_snapshot($wallet,fn()=>['price'=>10],function($currency) use (&$calls) {
+    $calls[]=$currency;
+    return ['USD'=>1400,'EUR'=>1600][$currency];
+});
+expect_desk($calls===['USD','EUR'] && $valuation['gross']===200350 && $valuation['net']===100350
+    && $valuation['assets']['외화 · USD']===140350 && $valuation['assets']['외화 · EUR']===32000, 'separate FX balances, stock and debt');
+try {wealth_snapshot($wallet,fn()=>['price'=>10],fn()=>0);throw new Exception('missing rate');} catch(RuntimeException $e){}
+foreach ([['currency'=>'JPY'],['balance'=>-1],['balance'=>1.234],['market'=>'US'],['balance'=>'100']] as $bad) {
+    try {desk_record($bad+$usd);throw new Exception('invalid currency input');} catch(InvalidArgumentException $e){}
+}

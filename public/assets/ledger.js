@@ -84,12 +84,19 @@ function assetGroup(category) {
   const name = category.trim();
   if (["부동산", "토지", "부동자산"].includes(name)) return "property";
   if (["차량", "자동차"].includes(name)) return "vehicle";
+  if (["외화 · USD", "외화 · EUR"].includes(name)) return "foreign";
   return "liquid";
 }
 
 function assetTotals(assets) {
-  const totals = { liquid: 0, property: 0, vehicle: 0 };
+  const totals = { liquid: 0, property: 0, vehicle: 0, foreign: 0 };
   for (const [category, amount] of Object.entries(assets))
     totals[assetGroup(category)] += amount;
   return totals;
+}
+
+function currencyValue(balance, rate) {
+  if (!(balance > 0 && rate > 0)) return null;
+  const value = Math.round(balance * rate);
+  return Number.isSafeInteger(value) ? value : null;
 }

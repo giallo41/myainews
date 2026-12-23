@@ -16,7 +16,7 @@ if ($scheduled) {
 $rows = wealth_rows();
 $snapshot = null;
 try {
-    $snapshot = wealth_snapshot($rows, 'stock_price', 'wealth_usd');
+    $snapshot = wealth_snapshot($rows, 'stock_price', 'wealth_rate');
 } catch (Throwable $e) {
     // An incomplete quote must not turn into an apparent loss.
 }

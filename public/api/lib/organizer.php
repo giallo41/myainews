@@ -35,6 +35,19 @@ function desk_record(array $input): array
     if (!in_array($kind, ['expense','income','fixed','asset','loan'], true)) {
         throw new InvalidArgumentException('지원하지 않는 항목입니다.');
     }
+    if ($kind === 'asset' && isset($input['currency'])) {
+        $currency = $input['currency'];
+        $balance = $input['balance'] ?? null;
+        if (!in_array($currency, ['USD','EUR'], true) || !empty($input['market'])) {
+            throw new InvalidArgumentException('외화자산은 USD 또는 EUR로 입력하세요.');
+        }
+        if ((!is_int($balance) && !is_float($balance)) || !is_finite($balance)
+            || $balance <= 0 || $balance > 1000000000 || round($balance, 2) != $balance) {
+            throw new InvalidArgumentException('외화 잔액은 0보다 크게 소수점 둘째 자리까지 입력하세요.');
+        }
+        $title = desk_string($input['title'] ?? '', 100, false) ?: $currency.' 잔액';
+        return compact('kind','date','title','currency','balance') + ['category'=>'외화 · '.$currency];
+    }
     if ($kind === 'asset' && !empty($input['market'])) {
         $market = desk_string($input['market'], 2);
         $ticker = stock_symbol($market, desk_string($input['ticker'] ?? '', 16));

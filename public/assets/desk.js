@@ -483,7 +483,7 @@ function renderLedger() {
     .map(valueStock);
   const positions = allPositions.filter((r) => matchesAssetGroup(r.category));
   $("portfolio-title").textContent = groupLabels[activeGroup] || "전체 자산";
-  showStockStatus(positions);
+  showStockStatus(allPositions);
   const assets = positions.filter((r) => r.amount !== null);
   const total = sumMoney(assets);
   const debt = sumMoney(desk.rows.filter((r) => r.kind === "loan"));
@@ -495,9 +495,19 @@ function renderLedger() {
     legend = node("div", null, "legend");
   let percent = 0;
   const segments = [];
-  byCategory(assets).forEach(([name, amount], i) => {
+  const slices =
+    activeGroup === "all"
+      ? Object.entries(groupLabels)
+          .map(([group, name]) => [
+            name,
+            sumMoney(assets.filter((r) => assetGroup(r.category) === group)),
+            "var(--group-" + group + ")",
+          ])
+          .filter(([, amount]) => amount > 0)
+      : byCategory(assets);
+  slices.forEach(([name, amount, groupColor], i) => {
     const part = total ? (100 * amount) / total : 0,
-      color = palette[i % palette.length];
+      color = groupColor || palette[i % palette.length];
     segments.push(color + " " + percent + "% " + (percent + part) + "%");
     percent += part;
     const label = node("div", null, "row"),
@@ -543,7 +553,7 @@ function renderLedger() {
     records.append(
       emptyLine(
         desk.tab === "asset"
-          ? "주식은 보유 수량과 시세로 평가합니다. 예금·채권·펀드 등은 항목을 눌러 평가액을 수정하세요."
+          ? "주식은 시세로, USD·EUR 잔액은 조회한 환율로 원화 평가합니다. 예금·채권·펀드 등은 항목을 눌러 평가액을 수정하세요."
           : desk.tab === "loan"
             ? "남은 원금을 입력하세요. 상환 후 잔액을 수정하고 완납 시 0원으로 표시할 수 있습니다. 월별 지출에는 별도로 기록하세요."
             : "모든 반복 규칙을 표시합니다. 매월 지출 합계에는 예정된 고정비도 포함됩니다.",
@@ -566,9 +576,11 @@ function renderLedger() {
       node("b", r.title),
       node(
         "small",
-        r.market
-          ? stockDescription(r)
-          : (r.displayDate || r.date) +
+        r.currency
+          ? currencyDescription(r)
+          : r.market
+            ? stockDescription(r)
+            : (r.displayDate || r.date) +
               " · " +
               r.category +
               (r.kind === "fixed"
@@ -665,7 +677,9 @@ function updateKind() {
     desk.categories[kind === "fixed" ? "expense" : kind] ??
     new Set([
       ...suggestions[kind],
-      ...desk.rows.filter((r) => r.kind === kind).map((r) => r.category),
+      ...desk.rows
+        .filter((r) => r.kind === kind && !r.currency)
+        .map((r) => r.category),
     ]);
   $("suggestions").replaceChildren(
     ...Array.from(categories, (x) => new Option(x, x)),
@@ -687,12 +701,20 @@ function editRecord(kind, record) {
       : $("month").value;
   $("record-day").value =
     record?.date || (desk.today.startsWith(month) ? desk.today : month + "-01");
-  $("asset-mode").value = record?.market || "";
+  $("asset-mode").value =
+    record?.market ||
+    record?.currency ||
+    (!record && kind === "asset" && activeGroup === "foreign" ? "USD" : "");
+  $("currency-balance").value = record?.balance ?? "";
   $("ticker").value = record?.ticker || "";
   $("quantity").value = record?.quantity ?? "";
   $("months").value = record?.months || 12;
   for (const field of ["title", "category", "amount"])
     $("record-" + field).value = record?.[field] ?? "";
+  if (record?.currency) {
+    $("record-category").value = "";
+    $("record-amount").value = "";
+  }
   if (!record && kind === "asset")
     $("record-category").value =
       { property: "부동산", vehicle: "차량" }[activeGroup] || "";
@@ -739,7 +761,12 @@ async function saveRecord(remove) {
     $("close-editor").disabled =
       true;
   try {
-    if (!remove && selectedMarket()) {
+    if (!remove && selectedCurrency()) {
+      input.currency = selectedCurrency();
+      input.balance = Number($("currency-balance").value);
+      input.date = desk.today;
+      await fetchRate(input.currency);
+    } else if (!remove && selectedMarket()) {
       input.market = selectedMarket();
       input.ticker = $("ticker").value.trim();
       input.quantity = Number($("quantity").value);
@@ -762,6 +789,14 @@ async function saveRecord(remove) {
       input.date = desk.today;
     }
     await change(input);
+    if (!remove && input.kind === "asset" && activeGroup !== "all")
+      selectAssetGroup(
+        input.currency
+          ? "foreign"
+          : input.market
+            ? "liquid"
+            : assetGroup(input.category),
+      );
     if (["asset", "loan"].includes(input.kind)) saveWealth();
     if (!remove) {
       if (!["asset", "loan"].includes(input.kind))
