@@ -237,6 +237,7 @@ $("refresh").onclick = async () => {
     desk.rows = org.items;
     if (!desk.noteDirty) loadNote();
     showArchive(archive);
+    loadTodos();
     refreshFeeds();
     renderHome();
   } catch (e) {
@@ -272,39 +273,7 @@ function renderHome() {
   renderQt();
   if (!desk.lastRefresh || Date.now() - desk.lastRefresh > 600000)
     refreshFeeds();
-  const tasks = desk.rows.filter(
-    (r) => r.kind === "todo" && r.date === desk.today,
-  );
-  const done = tasks.filter((t) => t.done).length;
-  $("progress").textContent = done + " / " + tasks.length + " 완료";
-  $("done").style.width =
-    (tasks.length ? (100 * done) / tasks.length : 0) + "%";
-  $("tasks").replaceChildren();
-  for (const task of tasks) {
-    const line = node("div", null, "row task");
-    const label = node("label"),
-      box = node("input");
-    box.type = "checkbox";
-    box.checked = task.done;
-    box.onchange = async () => {
-      box.disabled = true;
-      try {
-        await change({ ...task, action: "save", done: box.checked });
-      } catch (e) {
-        box.checked = task.done;
-        box.disabled = false;
-        report(e);
-      }
-    };
-    label.append(box, node("span", task.title));
-    const remove = button("×", "", () => {
-      if (confirm("할 일을 삭제할까요?"))
-        change({ action: "delete", id: task.id }).catch(report);
-    });
-    remove.setAttribute("aria-label", "할 일 삭제");
-    line.append(label, remove);
-    $("tasks").append(line);
-  }
+  renderTodayTasks();
   const expense = monthly(desk.rows, desk.today.slice(0, 7)).filter(
     (r) => r.kind !== "income",
   );
@@ -330,23 +299,6 @@ function renderHome() {
   if (!state.items.length)
     $("recent").append(emptyLine("뉴스 메뉴에서 읽고 싶은 링크를 요약하세요."));
 }
-$("task-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const b = e.currentTarget.querySelector("button");
-  b.disabled = true;
-  try {
-    await change({
-      action: "tasks",
-      title: $("task-input").value,
-      date: desk.today,
-    });
-    $("task-input").value = "";
-  } catch (e) {
-    report(e);
-  } finally {
-    b.disabled = false;
-  }
-};
 function loadNote() {
   desk.noteDate = $("note-day").value;
   const note = desk.rows.find(

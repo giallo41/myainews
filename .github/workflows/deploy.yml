@@ -165,3 +165,16 @@ jobs:
               print(key,"available" if result["sources"][key] else "unavailable")
           '
           fi
+
+      - name: Connect AST Plan To-do over HTTPS
+        env:
+          AST_PLAN_TOKEN: ${{ secrets.AST_PLAN_TOKEN }}
+          KEY: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          if [ -n "$AST_PLAN_TOKEN" ]; then
+            printf '%s' "$AST_PLAN_TOKEN" | curl --silent --show-error --fail --max-time 30 \
+              -H "X-Ingest-Token: $KEY" -H 'Content-Type: text/plain' --data-binary @- \
+              'https://mydimage.com/api/todos.php?configure=1' | grep -q '"ok":true'
+          else
+            echo "::notice::AST_PLAN_TOKEN missing. Keeping existing To-do configuration."
+          fi

@@ -32,6 +32,18 @@ if (!$key) json_out(['notion'=>$settings['notion'] ?? '', 'personal'=>!empty($se
 if (!in_array($key,['personal','work','qt','nasdaq','usd','eur'],true)) fail('알 수 없는 데이터입니다.');
 $today = date('Y-m-d');
 $url = $settings[$key] ?? '';
+if ($key === 'work' && isset($_GET['start'])) {
+    require_method('GET');
+    $start = $_GET['start'];
+    if (!is_string($start) || !preg_match('/^20\d{2}-\d{2}-\d{2}$/D',$start)) fail('날짜를 확인하세요.',422);
+    try {
+        $day = new DateTimeImmutable($start);
+        if ($day->format('Y-m-d') !== $start || !calendar_address('work',$url)) throw new RuntimeException();
+        json_out(['data'=>agenda_days(dashboard_fetch($url),$day,42)]);
+    } catch (Throwable $e) {
+        fail('업무 캘린더를 확인할 수 없습니다.',503);
+    }
+}
 $name = 'dash-'.$key;
 $cache = store_read($name,[]);
 $fingerprint = hash('sha256',$url.$today);

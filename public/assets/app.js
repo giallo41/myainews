@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const nav = document.querySelector("nav");
-const pages = ["home", "ledger", "news", "stats", "settings"];
+const pages = ["home", "todo", "ledger", "news", "stats", "settings"];
 const state = {
   items: [],
   today: "",
@@ -52,6 +52,8 @@ async function api(path, body) {
 function loginView() {
   $("editor").close();
   $("wealth").close();
+  $("todo-editor").close();
+  resetTodos();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
@@ -64,6 +66,7 @@ function route() {
   const page = pages.find((id) => location.hash === "#" + id) || "home";
   $("compose").hidden = page !== "news";
   if (page === "home") renderHome();
+  if (page === "todo" || page === "home") loadTodos();
   if (page === "ledger") {
     renderLedger();
     refreshStocks();

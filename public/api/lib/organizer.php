@@ -24,7 +24,16 @@ function desk_record(array $input): array
     $kind = $input['kind'] ?? '';
     $date = desk_date($input['date'] ?? null);
     if ($kind === 'todo') {
-        return compact('kind','date') + ['title'=>desk_string($input['title'] ?? '', 300), 'done'=>($input['done'] ?? false) === true];
+        $priority = $input['priority'] ?? 0;
+        $time = $input['due_time'] ?? '';
+        if (!in_array($priority,[0,1,2,3],true) || !is_string($time) || ($time !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D',$time))) {
+            throw new InvalidArgumentException('시간과 우선순위를 확인하세요.');
+        }
+        return compact('kind','date','priority') + [
+            'title'=>desk_string($input['title'] ?? '',300), 'done'=>($input['done'] ?? false) === true,
+            'memo'=>desk_string($input['memo'] ?? '',5000,false),'due_time'=>$time,
+            'undated'=>($input['undated'] ?? false) === true,
+        ];
     }
     if ($kind === 'note') {
         return compact('kind','date') + [
