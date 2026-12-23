@@ -7,14 +7,16 @@
     <meta name="referrer" content="no-referrer">
     <title>N's Agent · 개인 대시보드</title>
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=12" defer></script>
+    <script src="assets/app.js?v=14" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=12">
     <script src="assets/ledger.js?v=12" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
     <script src="assets/wealth.js?v=12" defer></script>
     <link rel="stylesheet" href="assets/todo.css?v=13">
     <script src="assets/todo.js?v=13" defer></script>
-    <script src="assets/desk.js?v=12" defer></script>
+    <link rel="stylesheet" href="assets/home.css?v=14">
+    <script src="assets/home.js?v=14" defer></script>
+    <script src="assets/desk.js?v=14" defer></script>
   </head>
   <body>
     <header>
@@ -98,17 +100,23 @@
       </form>
       <p id="notice" role="status"></p>
       <section id="home" class="desk" hidden aria-label="대시보드">
-        <div class="desk-heading row">
-          <div>
+        <div class="home-heading">
+          <div class="row">
             <p class="eyebrow" id="date-label"></p>
-            <h2>오늘의 대시보드</h2>
+            <div class="row">
+              <button class="outline" type="button" id="arrange">위젯 배치</button>
+              <button class="outline" type="button" id="refresh">↻ 새로고침</button>
+            </div>
           </div>
-          <button class="outline" type="button" id="refresh">↻ 새로고침</button>
+          <h2 id="memory-text">오늘의 암송 말씀</h2>
+          <p class="memory-source"><strong id="memory-ref"></strong> <span>오늘의 암송 말씀 · 개역개정</span></p>
         </div>
-        <div id="markets" class="card"></div>
-        <div class="panels">
-          <div>
-            <section class="card panel">
+        <div class="home-lane" id="lane-0">
+          <div id="markets" data-widget="markets" class="card"></div>
+        </div>
+        <div class="panels" id="home-columns">
+          <div class="home-lane" id="lane-1">
+            <section data-widget="agenda" class="card panel">
               <div class="row">
                 <h3 data-icon="calendar">일정</h3>
                 <a
@@ -121,7 +129,7 @@
               <div id="agenda"></div>
               <div id="feed-alert"></div>
             </section>
-            <section class="card panel">
+            <section data-widget="tasks" class="card panel">
               <div class="row">
                 <h3 data-icon="check">오늘 할 일</h3>
                 <a href="#todo">To-do 전체 →</a>
@@ -143,8 +151,8 @@
               </form>
             </section>
           </div>
-          <div>
-            <section class="card panel money">
+          <div class="home-lane" id="lane-2">
+            <section data-widget="money" class="card panel money">
               <div class="row">
                 <h3 data-icon="wallet">이번 달 지출</h3>
                 <a href="#ledger">가계부 →</a>
@@ -155,7 +163,7 @@
                 ＋ 지출 기록
               </button>
             </section>
-            <section class="card panel">
+            <section data-widget="news" class="card panel">
               <div class="row">
                 <h3 data-icon="news">최근 뉴스·논문</h3>
                 <a href="#news">전체 보기 →</a>
@@ -163,8 +171,8 @@
               <div id="recent"></div>
             </section>
           </div>
-          <div>
-            <section class="card panel scripture">
+          <div class="home-lane" id="lane-3">
+            <section data-widget="scripture" class="card panel scripture">
               <div class="row">
                 <h3 data-icon="sun">오늘의 묵상</h3>
                 <a
@@ -190,7 +198,7 @@
                 <path d="M167 76 Q302 39 400 52V76" fill="#6fa08c" />
               </svg>
             </section>
-            <section class="card panel">
+            <section data-widget="notes" class="card panel">
               <div class="row">
                 <h3 data-icon="note">오늘의 노트</h3>
                 <a
@@ -229,7 +237,24 @@
             </section>
           </div>
         </div>
+        <div class="home-lane" id="lane-4"></div>
       </section>
+      <dialog id="layout-editor" aria-labelledby="layout-title">
+        <div class="row">
+          <h2 id="layout-title">위젯 배치</h2>
+          <button id="layout-close" type="button" aria-label="닫기">×</button>
+        </div>
+        <p id="layout-help">위젯 이름을 끌어 위치를 바꾸거나, 위치 메뉴와 위아래 버튼을 사용하세요. 휴대폰에서는 상단부터 왼쪽, 가운데, 오른쪽, 하단 순으로 표시됩니다.</p>
+        <div id="layout-board"></div>
+        <p id="layout-status" role="status"></p>
+        <div class="row">
+          <button class="outline" id="layout-reset" type="button">기본 배치</button>
+          <div class="row">
+            <button type="button" id="layout-cancel">취소</button>
+            <button type="button" class="primary" id="layout-save">저장</button>
+          </div>
+        </div>
+      </dialog>
       <section id="todo" hidden aria-label="To-do 관리">
         <div class="todo-side">
           <form id="todo-quick" class="card">
