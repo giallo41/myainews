@@ -1,0 +1,10 @@
+{
+  "name": "N's Agent",
+  "short_name": "N's Agent",
+  "lang": "ko",
+  "start_url": "/",
+  "icons": [
+    { "src": "/assets/agent-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/agent-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
