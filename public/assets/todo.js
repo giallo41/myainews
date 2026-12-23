@@ -348,9 +348,8 @@ function taskLine(t, compact = false) {
       (t.done ? " finished" : "") +
       (compact ? " chip" : ""),
   );
-  const text = button(compact ? taskText(t) : t.title, "todo-name", () =>
-    editTodo(t),
-  );
+  const text = button("", "todo-name", () => editTodo(t));
+  text.append(node("span", compact ? taskText(t) : t.title));
   text.title = taskText(t);
   if (!compact) {
     const info = [
