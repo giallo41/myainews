@@ -41,7 +41,114 @@ const personalAgent = (() => {
       throw new Error("로그인 상태를 확인하세요.");
     return data;
   }
+  let picks = [],
+    pinned = null,
+    lookup = 0,
+    finding = false,
+    delay;
+  const rejected = new Set();
+  function drawPicks(rows) {
+    const box = $("kb-matches");
+    box.replaceChildren();
+    picks = rows.map((row) => {
+      const label = node("label");
+      const input = node("input");
+      input.type = "checkbox";
+      input.checked = !rejected.has(row.id);
+      input.onchange = () => {
+        if (input.checked) rejected.delete(row.id);
+        else rejected.add(row.id);
+        update();
+      };
+      const detail = node("details");
+      detail.append(node("summary", row.title), node("p", row.text));
+      label.append(
+        input,
+        node(
+          "span",
+          {
+            memory: "AI Memory",
+            notes: "Notion",
+            todos: "AST Plan",
+            chat: "AI 대화",
+          }[row.source],
+        ),
+      );
+      box.append(label, detail);
+      return { row, input };
+    });
+    if (!rows.length && $("kb-auto-check").checked)
+      box.textContent = "관련 지식이 없습니다.";
+    update();
+  }
+  function recall() {
+    clearTimeout(delay);
+    const version = ++lookup;
+    finding = false;
+    if (!ready || !state.logged) return;
+    if (pinned) {
+      drawPicks([pinned]);
+      return;
+    }
+    if (!$("kb-auto-check").checked) {
+      drawPicks([]);
+      return;
+    }
+    finding = true;
+    picks = [];
+    $("kb-matches").textContent = "관련 지식 찾는 중…";
+    update();
+    delay = setTimeout(async () => {
+      try {
+        const omit = Object.values(groups).flatMap((g) =>
+          (g.data?.rows || []).map((r) => r.key).filter(Boolean),
+        );
+        const data = await knowledge.request("search", {
+          auto: true,
+          query: Array.from(el("question").value.trim()).slice(0, 300).join(""),
+          thread: thread?.id || "",
+          omit,
+        });
+        if (version === lookup) drawPicks(data.rows);
+      } catch (e) {
+        if (version === lookup) $("kb-matches").textContent = e.message;
+      } finally {
+        if (version === lookup) {
+          finding = false;
+          update();
+        }
+      }
+    }, 320);
+  }
+  $("kb-auto-check").onchange = () => {
+    pinned = null;
+    recall();
+  };
+  el("question").oninput = recall;
+  function attach(row) {
+    if (busy) throw new Error("진행 중인 작업을 마친 뒤 다시 시도하세요.");
+    pinned = row;
+    rejected.clear();
+    $("kb-auto-check").checked = false;
+    if (!ready) open();
+    display(null);
+    for (const g of Object.values(groups)) {
+      g.toggle.checked = g.toggle.indeterminate = false;
+      for (const c of g.checks) c.checked = false;
+    }
+    setMode("ask");
+    el("question").value = "";
+    recall();
+    setTimeout(() => el("question").focus(), 100);
+  }
   function reset() {
+    lookup++;
+    clearTimeout(delay);
+    picks = [];
+    pinned = null;
+    finding = false;
+    rejected.clear();
+    $("kb-auto-check").checked = true;
     ready = busy = false;
     session++;
     modelVersion++;
@@ -63,6 +170,7 @@ const personalAgent = (() => {
   }
   function lock(value) {
     busy = value;
+    $("kb-auto").inert = value;
     for (const id of [
       "form",
       "results",
@@ -90,17 +198,20 @@ const personalAgent = (() => {
     return selection;
   }
   function update() {
-    const count = Object.values(selected()).reduce(
-      (sum, g) => sum + g.indices.length,
-      0,
-    );
+    const count =
+      picks.filter((p) => p.input.checked).length +
+      Object.values(selected()).reduce((sum, g) => sum + g.indices.length, 0);
     const loading = Object.values(groups).some((g) => g.loading);
     el("refresh").disabled = loading;
     el("count").textContent = loading
       ? "자료 확인 중…"
       : "선택한 자료 " + count + "건";
     el("send").disabled =
-      busy || loading || !el("model").value || (mode !== "ask" && !count);
+      busy ||
+      finding ||
+      loading ||
+      !el("model").value ||
+      (mode !== "ask" && !count);
   }
   function link(row) {
     const a = node("a", row.title + " ↗");
@@ -184,6 +295,7 @@ const personalAgent = (() => {
     } finally {
       g.loading = false;
       g.toggle.disabled = false;
+      if (groups[key] === g) recall();
       update();
     }
   }
@@ -220,7 +332,7 @@ const personalAgent = (() => {
       localStorage.setItem(key, value);
     } catch {}
   }
-  function recall(key) {
+  function preference(key) {
     try {
       return localStorage.getItem(key);
     } catch {
@@ -241,7 +353,7 @@ const personalAgent = (() => {
         ...result.models.map((m) => new Option(m, m)),
       );
       model.value =
-        [recall(modelKey()), result.preferred].find((m) =>
+        [preference(modelKey()), result.preferred].find((m) =>
           result.models.includes(m),
         ) || "";
     } catch (e) {
@@ -261,26 +373,30 @@ const personalAgent = (() => {
     update();
   };
   el("reload").onclick = () => models(true);
+  async function read(id, turn) {
+    if (busy) return;
+    lock(true);
+    try {
+      const data = await request("read", { id });
+      pinned = null;
+      display(data);
+      setMode("ask");
+      message("");
+      (document.getElementById("turn-" + turn) || el("results")).scrollIntoView(
+        { block: "start" },
+      );
+    } catch (e) {
+      message(e.message);
+    } finally {
+      lock(false);
+    }
+  }
   function renderHistory(rows) {
     const box = el("history");
     box.replaceChildren();
     if (!rows.length) box.append(node("p", "표시할 대화가 없습니다.", "muted"));
     for (const row of rows) {
-      const b = button("", "", async () => {
-        if (busy) return;
-        lock(true);
-        try {
-          const data = await request("read", { id: row.id });
-          display(data);
-          setMode("ask");
-          message("");
-          el("results").scrollIntoView({ block: "start" });
-        } catch (e) {
-          message(e.message);
-        } finally {
-          lock(false);
-        }
-      });
+      const b = button("", "", () => read(row.id));
       b.dataset.id = row.id;
       b.setAttribute("aria-pressed", String(thread?.id === row.id));
       b.append(
@@ -410,12 +526,14 @@ const personalAgent = (() => {
   function display(data) {
     if (thread?.id !== data?.id) el("previous").checked = !!data;
     thread = data;
+    recall();
     el("previous-label").hidden = el("delete").hidden = !data;
     el("results").replaceChildren();
     for (const b of el("history").querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.id === data?.id));
     for (const turn of [...(data?.turns || [])].reverse()) {
       const box = node("article", null, "card panel agent-turn");
+      box.id = "turn-" + turn.id;
       const head = node("div", null, "row");
       const copy = button("본문 복사", "chat-action", async () => {
         try {
@@ -454,13 +572,27 @@ const personalAgent = (() => {
         box.append(node("h3", "추천 할 일"));
         turn.todos.forEach((task, i) => box.append(taskCard(turn, task, i)));
       }
+      (turn.memories || []).forEach((row, index) => {
+        if (!row) return;
+        const proposal = knowledge.proposal(
+          { ...row, thread: data.id, turn: turn.id, index },
+          () => {
+            turn.memories[index] = null;
+            proposal.remove();
+          },
+        );
+        box.append(proposal);
+      });
       el("results").append(box);
     }
   }
   el("new").onclick = () => {
+    pinned = null;
+    rejected.clear();
     display(null);
     el("question").value = "";
     setMode("ask");
+    recall();
     message("");
     el("question").focus();
   };
@@ -499,9 +631,16 @@ const personalAgent = (() => {
         profile: el("use-profile").checked,
         continue: el("previous").checked,
         selection: selected(),
+        knowledge: picks
+          .filter((p) => p.input.checked)
+          .map(({ row }) => ({
+            id: row.id,
+            revision: row.revision,
+            offset: row.offset,
+          })),
       });
-      display(result);
       el("question").value = el("search").value = "";
+      display(result);
       message("");
       history();
       el("results").scrollIntoView({ block: "start" });
@@ -519,9 +658,9 @@ const personalAgent = (() => {
     for (const key of Object.keys(sources)) makeGroup(key);
     setMode("brief");
     provider.value =
-      recall("agent-provider") === "gemini" ? "gemini" : "openai";
+      preference("agent-provider") === "gemini" ? "gemini" : "openai";
     models();
     refresh();
   }
-  return { reset, open };
+  return { reset, open, read, recall, attach };
 })();

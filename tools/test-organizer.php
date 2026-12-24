@@ -116,6 +116,8 @@ $layout = [[],['tasks'],[],['notes','money'],['news','markets','scripture','agen
 $upgraded = home_layout($layout);
 expect_desk($upgraded[4] === [...$layout[4],'gemini','openai'] && $upgraded[1] === ['tasks'], 'upgrade existing layout');
 $layout[2] = ['openai','gemini'];
+expect_desk(home_layout($layout)[2]===['openai','gemini','memory'],'upgrade existing chat layout');
+$layout[2][] = 'memory';
 expect_desk(home_layout($layout)===$layout, 'reorder all dashboard widgets');
 foreach ([null, [], [[],[],[],[],[]], [...HOME_LAYOUT,[]], [['tasks'],...array_slice(HOME_LAYOUT,1)], [['bogus'],...array_slice(HOME_LAYOUT,1)]] as $invalid) {
     try { home_layout($invalid);throw new Exception('invalid layout'); } catch (InvalidArgumentException $e) {}

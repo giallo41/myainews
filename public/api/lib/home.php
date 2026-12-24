@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const HOME_LAYOUT = [
-    ['markets'], ['agenda','tasks'], ['money','news'], ['scripture','notes'], ['gemini','openai'],
+    ['markets'], ['agenda','tasks'], ['money','news','memory'], ['scripture','notes'], ['gemini','openai'],
 ];
 
 function home_layout(mixed $layout): array
@@ -19,7 +19,11 @@ function home_layout(mixed $layout): array
             unset($remaining[$key]);
         }
     }
-    // Preserve the existing seven widgets and their order on older dashboards.
+    // Upgrade both earlier layouts without moving the user's existing widgets.
+    if (in_array('memory',$remaining,true)) {
+        $layout[2][] = 'memory';
+        unset($remaining[array_search('memory',$remaining,true)]);
+    }
     if (array_values($remaining) === ['gemini','openai']) {
         array_push($layout[4],'gemini','openai');
         return $layout;
