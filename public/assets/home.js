@@ -9,8 +9,8 @@ const widgetNames = {
   news: "최근 뉴스·논문",
   scripture: "오늘의 묵상",
   notes: "오늘의 노트",
-  gemini: "Gemini Chat",
-  openai: "OpenAI Chat",
+  gemini: "Gemini Agent",
+  openai: "Open AI Agent",
 };
 const widgets = new Map(
   Array.from(document.querySelectorAll("#home [data-widget]"), (el) => [

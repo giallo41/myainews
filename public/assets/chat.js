@@ -13,11 +13,15 @@ function startChats(providers) {
 }
 
 function mountChat(panel, provider, info) {
-  const name = provider === "gemini" ? "Gemini" : "OpenAI";
+  const name = panel.getAttribute("aria-label");
   const path = "chat.php?provider=" + provider;
   const storageKey = "dashboard.chat.model." + provider;
   const header = node("div", null, "row");
-  const title = node("h3", name + " Chat");
+  const title = node("h3", name);
+  const icon = new Image(26, 26);
+  icon.alt = "";
+  icon.src = provider === "gemini" ? "assets/gemini.png" : "assets/chatgpt.png";
+  title.prepend(icon);
   const reset = button("＋ 새 대화", "chat-action", clear);
   header.append(title, reset);
 
@@ -36,8 +40,8 @@ function mountChat(panel, provider, info) {
   const input = node("textarea");
   input.rows = 2;
   input.maxLength = 8000;
-  input.placeholder = name + "에게 질문하기";
-  input.setAttribute("aria-label", input.placeholder);
+  input.placeholder = "업무 시키기";
+  input.setAttribute("aria-label", name + "에게 업무 시키기");
   const status = node("small");
   status.setAttribute("role", "status");
   const send = node("button", "전송 ↑", "primary");

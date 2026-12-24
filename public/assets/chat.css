@@ -17,26 +17,11 @@
     --accent: #b4bcff;
   }
 }
-.chat h3::before {
-  content: "";
-  width: 21px;
-  height: 21px;
-  background: var(--accent);
-  clip-path: polygon(
-    50% 0,
-    65% 35%,
-    100% 50%,
-    65% 65%,
-    50% 100%,
-    35% 65%,
-    0 50%,
-    35% 35%
-  );
+.chat h3 img {
+  flex: none;
 }
-.chat[data-widget="openai"] h3::before {
-  border-radius: 50% 50% 50% 10%;
-  clip-path: none;
-  background: radial-gradient(circle, var(--paper) 24%, var(--accent) 26%);
+.chat > .row {
+  flex-wrap: wrap;
 }
 .chat-action {
   color: var(--green);
