@@ -1,0 +1,62 @@
+"""Run the packaged site under /staging/ with a throwaway password and data."""
+import http.cookiejar
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as folder:
+    stage = Path(folder) / "staging"
+    verifier = subprocess.check_output(["php", "-r", 'echo password_hash("local-test",PASSWORD_BCRYPT);'], text=True)
+    subprocess.run([sys.executable, "tools/staging/build.py", str(stage)], check=True,
+                   env=dict(os.environ, STAGING_PASSWORD_HASH=verifier))
+    server = subprocess.Popen(["php", "-S", "127.0.0.1:8093", "-t", folder])
+    try:
+        time.sleep(1)
+        assert server.poll() is None
+        jar = http.cookiejar.CookieJar()
+        client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        base = "http://127.0.0.1:8093/staging/"
+
+        def api(endpoint, **body):
+            req = urllib.request.Request(base+"api/"+endpoint+".php",
+                json.dumps(body).encode() if body else None, {"Content-Type":"application/json"})
+            with client.open(req, timeout=10) as response:
+                return json.load(response)
+
+        page = client.open(base).read().decode()
+        assert "STAGING" in page and "/staging/site.webmanifest" in page
+        try:
+            api("agent", action="list")
+            raise AssertionError("unprotected API")
+        except urllib.error.HTTPError as e:
+            assert e.code == 401
+        assert api("login", password="local-test")["loggedIn"]
+        assert [(c.name,c.path) for c in jar] == [("myainews_staging","/staging/")]
+        assert not (Path(folder)/"data").exists()
+        selection = {}
+        for key in ["notes","todos","personal","work"]:
+            data = api("agent", action="source", source=key)
+            assert data["rows"], key
+            if key != "personal":
+                selection[key] = dict(revision=data["revision"],indices=[0])
+        thread = api("agent", action="run", mode="brief", provider="openai", model="gpt-4o-mini",selection=selection)
+        assert "모의 응답" in thread["turns"][0]["answer"]
+        thread = api("agent", action="run", mode="suggest", provider="gemini", model="gemini-2.5-flash",
+                     selection=selection,id=thread["id"])
+        turn = thread["turns"][-1]
+        count = len(api("todos")["items"])
+        assert turn["todos"][0]["status"] == "suggested"
+        api("agent",action="approve",approved=True,id=thread["id"],turn=turn["id"],index=0,title="테스트 등록")
+        assert len(api("todos")["items"]) == count+1
+        assert (stage/"data/stage-tasks.php").is_file()
+        assert not api("logout",action="logout")["loggedIn"]
+        print("Staging package checks passed")
+    finally:
+        server.terminate()
+        server.wait()

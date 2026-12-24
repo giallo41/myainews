@@ -1,0 +1,54 @@
+name: Staging preview
+on:
+  push:
+    branches: [staging]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-cafe24
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: https://mydimage.com/staging/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked dependencies
+        run: |
+          composer install --prefer-dist --no-dev --no-plugins --no-scripts --no-interaction --optimize-autoloader
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+      - name: Test application and isolated preview
+        run: |
+          php tools/test-agent.php
+          bash tools/smoke-test.sh
+          python3 tools/staging/test.py
+      - name: Build preview with a separate password and offline services
+        env:
+          STAGING_PASSWORD_HASH: ${{ secrets.STAGING_PASSWORD_HASH }}
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          python3 tools/staging/build.py "$RUNNER_TEMP/site/staging"
+          find "$RUNNER_TEMP/site/staging/api" -path '*/vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Publish only to the staging directory
+        env:
+          FTP_HOST: ${{ secrets.CAFE24_FTP_HOST }}
+          FTP_PORT: ${{ secrets.CAFE24_FTP_PORT || '21' }}
+          FTP_USER: ${{ secrets.CAFE24_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
+        run: bash tools/staging/upload.sh
+      - name: Verify the release and login boundary
+        run: |
+          cd "$RUNNER_TEMP/site/staging"
+          url=https://mydimage.com/staging
+          curl --fail --silent --show-error --max-time 30 "$url/" | cmp - index.html
+          curl --fail --silent --show-error --max-time 30 "$url/api/health.php" | grep -q '"dataWritable":true'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json' -d '{"action":"list"}' "$url/api/agent.php")" = 401
+          curl -fsS --max-time 20 -D - -o /dev/null "$url/api/session.php" | grep -i '^set-cookie: myainews_staging=.*path=/staging/' >/dev/null
+          echo '[Open staging](https://mydimage.com/staging/#agent)' >> "$GITHUB_STEP_SUMMARY"
