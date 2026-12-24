@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="N's Agent">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=20" defer></script>
+    <script src="assets/app.js?v=24" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=18">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
@@ -26,6 +26,8 @@
     <script src="assets/chat.js?v=23" defer></script>
     <script src="assets/home.js?v=22" defer></script>
     <script src="assets/notes.js?v=17" defer></script>
+    <link rel="stylesheet" href="assets/agent.css?v=24">
+    <script src="assets/agent.js?v=24" defer></script>
     <script src="assets/desk.js?v=17" defer></script>
   </head>
   <body>
@@ -36,6 +38,7 @@
         </h1>
         <nav hidden>
           <a href="#home">대시보드</a>
+          <a href="#agent">AI Agent</a>
           <a href="#todo">To-do</a>
           <a href="#ledger">가계부</a>
           <a href="#news">뉴스</a>
@@ -100,6 +103,86 @@
         <small id="model"></small>
       </form>
       <p id="notice" role="status"></p>
+      <section id="agent" class="desk" hidden aria-label="AI Agent">
+        <div class="row desk-heading">
+          <div>
+            <p id="agent-date" class="eyebrow"></p>
+            <h2>AI Agent</h2>
+          </div>
+          <div class="row">
+            <button class="outline" id="agent-settings" type="button">업무 프로필</button>
+            <button class="outline" id="agent-new" type="button">＋ 새 대화</button>
+          </div>
+        </div>
+        <div class="agent-grid">
+          <div class="card panel agent-material">
+            <div class="row">
+              <h3>참고 자료</h3>
+              <button class="chat-action" type="button" id="agent-refresh">↻ 새로고침</button>
+            </div>
+            <p class="muted">항목을 펼쳐 전송할 내용을 확인하고 선택하세요.</p>
+            <div id="agent-sources"></div>
+            <label><input type="checkbox" id="agent-use-profile" checked> 업무 프로필 포함</label>
+            <p id="agent-count" class="eyebrow" role="status"></p>
+          </div>
+          <div class="agent-main">
+            <form id="agent-form" class="card panel">
+              <div class="row">
+                <h3>어떤 업무를 도와드릴까요?</h3>
+                <div class="agent-models">
+                  <select id="agent-provider" aria-label="AI 서비스">
+                    <option value="openai">OpenAI</option>
+                    <option value="gemini">Gemini</option>
+                  </select>
+                  <select id="agent-model" aria-label="업무 모델"></select>
+                  <button type="button" class="outline" id="agent-reload" aria-label="모델 새로고침">↻</button>
+                </div>
+              </div>
+              <div class="agent-modes" role="group" aria-label="업무 선택">
+                <button type="button" data-mode="brief" aria-pressed="true">오늘의 브리핑</button>
+                <button type="button" data-mode="suggest" aria-pressed="false">할 일 추천</button>
+                <button type="button" data-mode="weekly" aria-pressed="false">주간 업무보고서</button>
+                <button type="button" data-mode="ask" aria-pressed="false">업무 대화</button>
+              </div>
+              <p id="agent-hint" class="muted"></p>
+              <textarea id="agent-question" rows="4" maxlength="4000" aria-label="업무 요청"></textarea>
+              <label id="agent-previous-label" hidden><input type="checkbox" id="agent-previous"> 최근 4회 문답 포함 (이전에 선택한 자료 내용이 포함될 수 있습니다)</label>
+              <div class="row">
+                <small>선택 자료와 요청을 선택한 AI에 전송합니다. API 사용료가 발생하며 문답은 사이트에 저장됩니다.</small>
+                <button class="primary" id="agent-send" type="submit" disabled>브리핑 생성</button>
+              </div>
+            </form>
+            <p role="status" id="agent-message"></p>
+            <div id="agent-results"></div>
+          </div>
+          <div class="card panel agent-past">
+            <div class="row">
+              <h3>대화 기록</h3>
+              <button class="chat-action" type="button" id="agent-delete" hidden>대화 삭제</button>
+            </div>
+            <input id="agent-search" type="search" maxlength="120" placeholder="질문과 답변 검색" aria-label="대화 기록 검색">
+            <div id="agent-history"></div>
+          </div>
+        </div>
+        <dialog id="agent-profile" aria-labelledby="agent-profile-title">
+          <form id="agent-profile-form">
+            <div class="row">
+              <h2 id="agent-profile-title">업무 프로필</h2>
+              <button type="button" id="agent-close" aria-label="프로필 닫기">✕</button>
+            </div>
+            <label for="agent-role">역할 및 담당 업무</label>
+            <textarea id="agent-role" rows="2" maxlength="1500"></textarea>
+            <label for="agent-projects">주요 프로젝트와 목표</label>
+            <textarea id="agent-projects" rows="3" maxlength="1500"></textarea>
+            <label for="agent-rules">우선순위 기준 · 근무 시간 · 보고서 작성 방식</label>
+            <textarea id="agent-rules" rows="3" maxlength="1500"></textarea>
+            <div class="row">
+              <p id="agent-profile-status" role="status"></p>
+              <button type="submit" class="primary">프로필 저장</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
       <section id="home" class="desk" hidden aria-label="대시보드">
         <div class="home-heading">
           <div class="row">
