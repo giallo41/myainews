@@ -10,10 +10,17 @@ cp -R public/assets "$work/public/"
 cp tools/fixtures/notion.php "$work/tools/"
 cp tools/write-config.php "$work/tools/"
 cd "$work"
+# Replace the calendar transport in the temporary copy only.
+php -r '$f="public/api/lib/dashboard.php";file_put_contents($f,str_replace("function dashboard_fetch(","function unused_dashboard_fetch(",file_get_contents($f)));'
 APP_PASSWORD=test-pass OPENAI_API_KEY=mock GEMINI_API_KEY=mock INGEST_TOKEN=test-token php tools/write-config.php
 cat > public/api/lib/http.php <<'PHP'
 <?php
 require APP_ROOT.'/../tools/notion.php';
+function dashboard_fetch(string $url): string {
+    $title=str_contains($url,'calendar.google.com') ? 'PRIVATE-CANARY' : '업무 일정 테스트';
+    $day=date('Ymd');
+    return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:test\r\nDTSTART:".$day."T090000\r\nDTEND:".$day."T100000\r\nSUMMARY:$title\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+}
 function http_request($method,$url,$headers,$body,$timeout) {
     if (str_starts_with($url,'https://api.notion.com/v1/')) return mock_notion($method,$url,$headers,$body);
     if (str_starts_with($url,'https://ast-plan.teia.kr/api/todos')) {
@@ -34,6 +41,16 @@ function http_request($method,$url,$headers,$body,$timeout) {
     if ($method==='GET' && str_contains($url,'/models')) {
         if (str_contains($url,'openai.com')) return [200,'{"data":[{"id":"gpt-4o-mini"},{"id":"gpt-test"},{"id":"gpt-image"}]}'];
         return [200,'{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]}]}'];
+    }
+    if (isset($payload['instructions']) || isset($payload['systemInstruction']) && isset($payload['generationConfig']['maxOutputTokens'])) {
+        $open=isset($payload['instructions']);
+        $context=json_decode($payload['input'][0]['content'] ?? $payload['contents'][0]['parts'][0]['text'],true);
+        if (str_contains(json_encode($context),'PRIVATE-CANARY')) return [400,''];
+        $answer=json_encode(['answer'=>'브리핑 결과 [S1] '.count($context['previous']).'회',
+          'sources'=>['S1'],'todos'=>[['title'=>'제안 업무','priority'=>3,'source'=>'S1','reason'=>'회의 후속 조치']]]);
+        $result=$open ? ['output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>$answer]]]]]
+            : ['candidates'=>[['content'=>['parts'=>[['text'=>$answer]]]]]];
+        return [200,json_encode($result)];
     }
     if ($url==='https://api.openai.com/v1/responses') {
         $turns=$payload['input'];
@@ -84,6 +101,7 @@ check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
 check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check workspace-protected workspace.php '로그인이 필요'
+check agent-protected agent.php '로그인이 필요' -d '{"action":"list"}'
 check chat-protected 'chat.php?provider=openai' '로그인이 필요' -d '{}'
 check desk-protected organizer.php '로그인이 필요'
 check dashboard-protected dashboard.php '로그인이 필요'
@@ -154,6 +172,31 @@ check chat-gemini 'chat.php?provider=gemini' '"text":"user,model,user"' -d '{"mo
 check chat-role 'chat.php?provider=openai' '메시지' -d '{"model":"gpt-test","messages":[{"role":"system"}]}'
 check chat-invalid 'chat.php?provider=openai' '모델 목록' -d '{"model":"gpt-image","messages":["a"]}'
 check chat-limit 'chat.php?provider=openai' '한도' -d '{"model":"gpt-test","messages":["limit"]}'
+check agent-profile agent.php '담당자' -d '{"action":"profile","role":"담당자"}'
+check agent-feeds dashboard.php '"personal":true' -d '{"personal":"https://calendar.google.com/calendar/ical/test/public/basic.ics","work":"https://ast-plan.teia.kr/api/feed/mock.ics"}'
+check agent-work agent.php '업무 일정 테스트' -d '{"action":"source","source":"work"}'
+check agent-personal agent.php 'PRIVATE-CANARY' -d '{"action":"source","source":"personal"}'
+day=$(php -r 'require "public/api/_bootstrap.php"; echo date("Y-m-d");')
+check agent-note organizer.php '후속' -d "{\"action\":\"save\",\"kind\":\"note\",\"date\":\"$day\",\"work\":\"회의 후속 확인\",\"gratitude\":\"PRIVATE-CANARY\"}"
+check agent-sync notion.php '"status":"synced"' -d "{\"action\":\"sync\",\"date\":\"$day\"}"
+check agent-notes agent.php '회의 후속 확인' -d '{"action":"source","source":"notes"}'
+revision=$(php -r 'require "public/api/_bootstrap.php";echo store_read("agent-preview-notes")["revision"];')
+selection="{\"notes\":{\"indices\":[0],\"revision\":\"$revision\"}}"
+check agent-stale agent.php '새로고침' -d '{"action":"run","mode":"brief","selection":{"notes":{"indices":[0],"revision":"stale"}}}'
+check agent-unknown-index agent.php '선택 항목' -d "{\"action\":\"run\",\"mode\":\"brief\",\"selection\":{\"notes\":{\"indices\":[99],\"revision\":\"$revision\"}}}"
+check agent-brief agent.php '"status":"suggested"' -d "{\"action\":\"run\",\"mode\":\"brief\",\"provider\":\"openai\",\"model\":\"gpt-test\",\"selection\":$selection}"
+check agent-no-write todos.php '"items":[]'
+read -r thread turn < <(php -r 'require "public/api/_bootstrap.php";$t=array_values(store_read("agent-history"))[0]; echo $t["id"]." ".$t["turns"][0]["id"].PHP_EOL;')
+check agent-report agent.php '1회' -d "{\"action\":\"run\",\"mode\":\"weekly\",\"provider\":\"gemini\",\"model\":\"gemini-test\",\"id\":\"$thread\",\"continue\":true,\"selection\":$selection}"
+check agent-search agent.php '"count":2' -d '{"action":"list","search":"브리핑 결과"}'
+approval="{\"action\":\"approve\",\"id\":\"$thread\",\"turn\":\"$turn\",\"index\":0,\"title\":\"승인한 업무\""
+check agent-needs-approval agent.php '승인' -d "$approval}"
+check agent-approve agent.php '"status":"registered"' -d "$approval,\"approved\":true}"
+check agent-replay agent.php '이미 처리' -d "$approval,\"approved\":true}"
+second=$(php -r 'require "public/api/_bootstrap.php";echo array_values(store_read("agent-history"))[0]["turns"][1]["id"];')
+check agent-duplicate agent.php '같은 제목' -d "${approval/$turn/$second},\"approved\":true}"
+check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
+check agent-task todos.php '승인한 업무'
 check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'
 touch public/check-prompt
 payload='{"url":"https://example.org/test","text":"A research paper on retrieval systems. This sample is long enough to exercise the full archive path without calling a paid API."}'

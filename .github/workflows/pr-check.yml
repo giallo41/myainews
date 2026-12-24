@@ -43,6 +43,7 @@ jobs:
       - name: Calendar and ledger tests
         run: |
           php tools/test-organizer.php
+          php tools/test-agent.php
           node tools/test-ledger.js
 
       - name: API smoke test (PHP built-in server)

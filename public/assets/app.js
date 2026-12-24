@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const nav = document.querySelector("nav");
-const pages = ["home", "todo", "ledger", "news", "stats", "settings"];
+const pages = ["home", "agent", "todo", "ledger", "news", "stats", "settings"];
 const state = {
   items: [],
   today: "",
@@ -56,6 +56,7 @@ function loginView() {
   $("todo-editor").close();
   resetTodos();
   resetChats();
+  personalAgent.reset();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
@@ -81,6 +82,7 @@ function route() {
     if (a.hash === "#" + page) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+  if (page === "agent") personalAgent.open();
   if (page === "stats") renderStats();
   if (page !== "settings") selectSettings("prefs");
 }
