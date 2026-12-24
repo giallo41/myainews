@@ -99,8 +99,12 @@ function mountChat(panel, provider, info) {
     } catch {}
     updateSend();
   };
-  if (info.configured) loadModels();
-  else {
+  if (provider === "openai") {
+    mountWorkspace(panel, reset, [controls, log, form], () => {
+      if (info.configured) loadModels();
+    });
+  } else if (info.configured) loadModels();
+  if (!info.configured) {
     select.disabled = reload.disabled = input.disabled = true;
     select.add(new Option("API 키 미설정", ""));
     status.textContent = name + " API 키를 서버에 등록하세요.";

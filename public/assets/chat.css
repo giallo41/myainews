@@ -95,3 +95,93 @@
     font-size: 16px;
   }
 }
+
+.workspace-tabs {
+  display: flex;
+  padding: 4px;
+  background: var(--base);
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+.workspace-tabs button {
+  flex: 1;
+  padding: 7px 0;
+  border-radius: 9px;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 14px;
+}
+.workspace-tabs [aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: 0 1px 4px #072e241a;
+}
+.chat .workspace-launch {
+  display: block;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--green);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.workspace-web > .muted {
+  text-align: center;
+  margin: 8px 0 20px;
+}
+.workspace-group {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.workspace-group h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.workspace-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.workspace-item a {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.workspace-item a::after {
+  content: " ↗";
+}
+.workspace-item button {
+  padding: 8px 3px;
+  color: var(--muted);
+}
+.workspace-add {
+  width: 100%;
+  margin-top: 6px;
+}
+.workspace-editor {
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.workspace-editor input {
+  display: block;
+  margin: 4px 0 10px;
+  background: var(--paper);
+  font-size: 16px;
+}
+.workspace-editor .row {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.workspace-remove {
+  margin-right: auto;
+  color: #c64b42;
+}
+.workspace-status:not(:empty) {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
