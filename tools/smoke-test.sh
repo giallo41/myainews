@@ -46,8 +46,16 @@ function http_request($method,$url,$headers,$body,$timeout) {
         $open=isset($payload['instructions']);
         $context=json_decode($payload['input'][0]['content'] ?? $payload['contents'][0]['parts'][0]['text'],true);
         if (str_contains(json_encode($context),'PRIVATE-CANARY')) return [400,''];
-        $answer=json_encode(['answer'=>'브리핑 결과 [S1] '.count($context['previous']).'회',
+        $answer=json_encode(['answer'=>'브리핑 결과 [S1] '.count($context['previous'] ?? []).'회',
           'sources'=>['S1'],'todos'=>[['title'=>'제안 업무','priority'=>3,'source'=>'S1','reason'=>'회의 후속 조치']]]);
+        $out=json_decode($answer,true);
+        $out['memories']=[['kind'=>'선호','title'=>'기억제안','text'=>'주간 결론 먼저','approved'=>true]];
+        if(isset($context['search'])) {
+            if(array_keys($context)!==['search','format']) return [400,''];
+            $out=['terms'=>['후속','회의']];
+        }
+        if(isset($context['records']['S1']) && $context['records']['S1'][0]==='AI Memory') $out['answer']=$context['records']['S1'][2].' [S1]';
+        $answer=json_encode($out);
         $result=$open ? ['output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>$answer]]]]]
             : ['candidates'=>[['content'=>['parts'=>[['text'=>$answer]]]]]];
         return [200,json_encode($result)];
@@ -101,6 +109,7 @@ check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
 check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check workspace-protected workspace.php '로그인이 필요'
+check knowledge-protected knowledge.php '로그인이 필요' -d '{"action":"search"}'
 check agent-protected agent.php '로그인이 필요' -d '{"action":"list"}'
 check chat-protected 'chat.php?provider=openai' '로그인이 필요' -d '{}'
 check desk-protected organizer.php '로그인이 필요'
@@ -195,6 +204,29 @@ check agent-approve agent.php '"status":"registered"' -d "$approval,\"approved\"
 check agent-replay agent.php '이미 처리' -d "$approval,\"approved\":true}"
 second=$(php -r 'require "public/api/_bootstrap.php";echo array_values(store_read("agent-history"))[0]["turns"][1]["id"];')
 check agent-duplicate agent.php '같은 제목' -d "${approval/$turn/$second},\"approved\":true}"
+check kb-notes knowledge.php '"total":1' -d '{"action":"notes"}'
+check kb-todos knowledge.php '"ok":true' -d '{"action":"todos"}'
+check kb-drafts knowledge.php '"memory":0' -d '{"action":"search"}'
+check kb-not-automatic knowledge.php '"total":0' -d '{"action":"search","auto":true,"query":"기억제안"}'
+check kb-semantic knowledge.php '회의 후속' -d '{"action":"search","query":"미팅","expand":true,"provider":"openai"}'
+check kb-chat knowledge.php '"total":2' -d '{"action":"search","filter":"chat","query":"브리핑"}'
+check kb-tasks knowledge.php '승인한 업무' -d '{"action":"search","filter":"todos"}'
+review="{\"thread\":\"$thread\",\"turn\":\"$turn\",\"index\":0,\"kind\":\"선호\",\"title\":\"보고서 양식\",\"text\":\"결론 먼저 작성\""
+check kb-consent knowledge.php '승인' -d "$review,\"action\":\"accept\"}"
+check kb-accept knowledge.php '"ok":true' -d "$review,\"action\":\"accept\",\"approved\":true}"
+check kb-replay knowledge.php '이미 검토' -d "$review,\"action\":\"accept\",\"approved\":true}"
+check kb-widget knowledge.php '"pending":1' -d '{"action":"widget"}'
+check kb-dismiss knowledge.php '"ok":true' -d "${review/$turn/$second},\"action\":\"dismiss\"}"
+check kb-memory knowledge.php '결론 먼저 작성' -d '{"action":"search","auto":true,"query":"보고서"}'
+kb=$(php -r 'require "public/api/_bootstrap.php";require "public/api/lib/knowledge_search.php";$row=kb_search(["filter"=>"memory"])["rows"][0];echo json_encode([array_intersect_key($row,array_flip(["id","revision","offset"]))]);')
+run="{\"action\":\"run\",\"mode\":\"brief\",\"provider\":\"openai\",\"model\":\"gpt-test\",\"knowledge\":$kb}"
+check kb-context agent.php '결론 먼저 작성' -d "$run"
+check kb-exclude knowledge.php '"ok":true' -d "{\"action\":\"block\",\"id\":\"m-$turn-0\",\"blocked\":true}"
+check kb-stale agent.php '제외' -d "$run"
+check kb-blocked knowledge.php '"total":0' -d '{"action":"search","auto":true,"filter":"memory"}'
+check kb-derived knowledge.php '"total":0' -d '{"action":"search","auto":true,"query":"결론 먼저 작성"}'
+check kb-remove knowledge.php '"ok":true' -d "{\"action\":\"remove\",\"id\":\"m-$turn-0\"}"
+check kb-removed knowledge.php '"total":0' -d '{"action":"search","filter":"memory"}'
 check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
 check agent-task todos.php '승인한 업무'
 check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'

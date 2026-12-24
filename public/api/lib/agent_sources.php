@@ -6,16 +6,16 @@ require_once __DIR__.'/dashboard.php';
 
 const AGENT_SOURCES = ['notes'=>'Notion 업무노트','todos'=>'AST Plan 할 일','work'=>'업무 일정','personal'=>'개인 일정'];
 
-function agent_note_index(callable $api, string $parent, DateTimeImmutable $day): array
+function agent_note_index(callable $api, string $parent, DateTimeImmutable $day, int $days=30): array
 {
-    $first = $day->modify('-29 days')->format('Y-m-d');
+    $first = $day->modify('-'.($days-1).' days')->format('Y-m-d');
     $last = $day->format('Y-m-d');
     $pages = [];
     foreach (notion_list($api,"blocks/$parent/children") as $block) {
         $title = trim($block['child_page']['title'] ?? '');
         if (!preg_match('/^(20\d\d-\d\d-\d\d)(?:\s|\(|$)/u',$title,$m)) continue;
         if ($m[1] < $first || $m[1] > $last || !empty($block['in_trash']) || !empty($block['archived'])) continue;
-        $pages[] = ['date'=>$m[1],'id'=>$block['id'],'title'=>$title];
+        $pages[] = ['date'=>$m[1],'id'=>$block['id'],'title'=>$title,'edit'=>$block['last_edited_time'] ?? ''];
     }
     usort($pages,fn($a,$b)=>strcmp($b['date'],$a['date']));
     return $pages;
@@ -62,7 +62,7 @@ function agent_tasks(array $tasks): array
         $due = trim(($t['due_date'] ?? '').' '.($t['due_time'] ?? ''));
         $priority = ['미지정','낮음','보통','높음'][$t['priority'] ?? 0] ?? '미지정';
         $rows[] = [
-            'title'=>text_cut($t['title'],200),
+            'key'=>'t-'.$t['id'],'title'=>text_cut($t['title'],200),
             'text'=>(!empty($t['done']) ? '완료' : '미완료').' · 마감 '.($due ?: '미정').' · 중요도 '.$priority."\n".text_cut($t['memo'] ?? '',300),
             'url'=>'https://ast-plan.teia.kr/#/todo',
         ];
@@ -74,6 +74,7 @@ function agent_tasks(array $tasks): array
 function agent_preview(string $source, string $next = ''): array
 {
     if (!isset(AGENT_SOURCES[$source])) throw new InvalidArgumentException('자료 종류를 확인하세요.');
+    $blocked = store_read('knowledge',[])['blocked'] ?? [];
     $day = new DateTimeImmutable('today');
     $key = 'agent-preview-'.$source;
     $rows = $pages = [];
@@ -99,7 +100,7 @@ function agent_preview(string $source, string $next = ''): array
             try {
                 $body = agent_note_text($api,$page['id']);
                 if ($body !== '') $rows[] = [
-                    'title'=>$page['title'],'text'=>text_cut($body,1600),
+                    'key'=>'n-'.$page['id'],'title'=>$page['title'],'text'=>text_cut($body,1600),
                     'url'=>'https://www.notion.so/'.str_replace('-','',$page['id']),
                 ];
             } catch (Throwable $e) {
@@ -107,13 +108,16 @@ function agent_preview(string $source, string $next = ''): array
             }
         }
     } elseif ($source === 'todos') {
-        $rows = agent_tasks(todo_call(store_read('ast-todo-token',[])['token'] ?? '','GET'));
+        $tasks = todo_call(store_read('ast-todo-token',[])['token'] ?? '','GET');
+        kb_tasks($tasks);
+        $rows = agent_tasks($tasks);
     } else {
         $settings = store_read('connections',[]) + store_read('calendar-defaults',[]);
         $url = $settings[$source] ?? '';
         if (!calendar_address($source,$url)) throw new RuntimeException();
         $rows = agent_calendar(agenda_days(dashboard_fetch($url),$day->modify('-6 days'),14),$source);
     }
+    $rows = array_values(array_filter($rows,fn($r)=>!isset($blocked[$r['key'] ?? ''])));
     $revision = hash('sha256',json_encode([$source,date('Y-m-d'),$rows,$pages,$skipped],JSON_THROW_ON_ERROR));
     $snapshot = compact('revision','rows','skipped','pages') + [
         'parent'=>$parent ?? '', 'day'=>date('Y-m-d'), 'at'=>time(),
@@ -125,6 +129,7 @@ function agent_preview(string $source, string $next = ''): array
 function agent_context(mixed $selection): array
 {
     if (!is_array($selection)) throw new InvalidArgumentException('참고 자료를 확인하세요.');
+    $blocked = store_read('knowledge',[])['blocked'] ?? [];
     $refs = [];
     $size = 0;
     foreach ($selection as $type=>$choice) {
@@ -137,6 +142,9 @@ function agent_context(mixed $selection): array
         foreach (array_unique($choice['indices'],SORT_REGULAR) as $i) {
             if (!is_int($i) || !isset($cache['rows'][$i])) throw new InvalidArgumentException('선택 항목을 확인하세요.');
             $row = $cache['rows'][$i];
+            if (isset($blocked[$row['key'] ?? '']) || (in_array($type,['notes','todos'],true) && empty($row['key']))) {
+                throw new InvalidArgumentException('참조 설정이 바뀌었습니다. 참고 자료를 새로고침하세요.');
+            }
             $size += mb_strlen($row['title'].$row['text']);
             if ($size > 70000 || count($refs)>=350) throw new InvalidArgumentException('참고 자료가 많습니다. 체크한 항목을 줄여 주세요.');
             $refs['S'.(count($refs)+1)] = ['source'=>$type] + $row;

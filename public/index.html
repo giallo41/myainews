@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="N's Agent">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=24" defer></script>
+    <script src="assets/app.js?v=26" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=18">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
@@ -24,10 +24,12 @@
     <link rel="stylesheet" href="assets/chat.css?v=23">
     <script src="assets/workspace.js?v=23" defer></script>
     <script src="assets/chat.js?v=23" defer></script>
-    <script src="assets/home.js?v=22" defer></script>
+    <script src="assets/home.js?v=26" defer></script>
     <script src="assets/notes.js?v=17" defer></script>
     <link rel="stylesheet" href="assets/agent.css?v=24">
-    <script src="assets/agent.js?v=24" defer></script>
+    <script src="assets/agent.js?v=26" defer></script>
+    <link rel="stylesheet" href="assets/knowledge.css?v=26">
+    <script src="assets/knowledge.js?v=26" defer></script>
     <script src="assets/desk.js?v=17" defer></script>
   </head>
   <body>
@@ -39,6 +41,7 @@
         <nav hidden>
           <a href="#home">대시보드</a>
           <a href="#agent">AI Agent</a>
+          <a href="#knowledge">Knowledge</a>
           <a href="#todo">To-do</a>
           <a href="#ledger">가계부</a>
           <a href="#news">뉴스</a>
@@ -103,6 +106,61 @@
         <small id="model"></small>
       </form>
       <p id="notice" role="status"></p>
+      <section id="knowledge" class="desk" hidden aria-label="Knowledge">
+        <div class="row desk-heading">
+          <div><p class="eyebrow">업무 지식과 장기 기억</p><h2>Knowledge</h2></div>
+          <button type="button" class="primary" id="kb-add">＋ 기억 추가</button>
+        </div>
+        <div class="kb-grid">
+          <div class="kb-sidebar">
+            <div class="card panel">
+              <h3>내 자료</h3>
+              <div id="kb-tabs" role="group" aria-label="검색 범위"></div>
+            </div>
+            <div class="card panel">
+              <h3>외부 자료</h3>
+              <p class="muted">최근 365일 업무노트와 AST Plan의 현재 할 일 및 완료 기록을 가져옵니다.</p>
+              <div id="kb-sync-dates"></div>
+              <button type="button" class="outline" id="kb-sync">↻ 자료 동기화</button>
+              <p id="kb-progress" role="status"></p>
+            </div>
+          </div>
+          <div class="kb-content">
+            <form class="card panel" id="kb-search">
+              <div class="kb-query">
+                <input type="search" id="kb-query" maxlength="300" aria-label="지식 검색" placeholder="기억, 업무노트, 할 일, 대화 검색">
+                <button type="submit" class="primary">검색</button>
+              </div>
+              <div class="kb-tools">
+                <button class="outline" id="kb-expand" type="button">✦ AI 의미 검색</button>
+                <small id="kb-explain"></small>
+              </div>
+              <p id="kb-terms"></p>
+            </form>
+            <div id="kb-pending"></div>
+            <p id="kb-message" role="status"></p>
+            <div class="row"><h3 id="kb-summary">검색 결과</h3><button id="kb-reset" type="button" class="chat-action">전체 보기</button></div>
+            <div id="kb-list"></div>
+            <button id="kb-more" class="outline" type="button" hidden>더 보기</button>
+          </div>
+        </div>
+      </section>
+      <dialog id="kb-editor" aria-labelledby="kb-heading">
+        <form id="kb-form">
+          <div class="row"><h2 id="kb-heading">기억 추가</h2><button id="kb-close" type="button" class="chat-action" aria-label="닫기">닫기</button></div>
+          <label for="kb-kind">유형</label>
+          <select id="kb-kind"></select>
+          <label for="kb-title">제목</label>
+          <input type="text" id="kb-title" required maxlength="150" placeholder="예) 주간 보고서 작성 원칙">
+          <label for="kb-text">기억할 내용</label>
+          <textarea id="kb-text" required maxlength="3000" rows="5" placeholder="예) 핵심 결론부터 작성하고 결정이 필요한 사항을 구분한다."></textarea>
+          <label for="kb-tags">키워드 (선택)</label>
+          <input type="text" id="kb-tags" maxlength="160" placeholder="보고서, 업무 방식">
+          <p class="muted">저장한 기억은 두 AI 서비스에서 참고할 수 있습니다. 비밀번호와 민감한 정보는 입력하지 마세요.</p>
+          <p id="kb-error" role="alert"></p>
+          <button id="kb-save" type="submit" class="primary">저장</button>
+        </form>
+      </dialog>
       <section id="agent" class="desk" hidden aria-label="AI Agent">
         <div class="row desk-heading">
           <div>
@@ -123,6 +181,12 @@
             <p class="muted">항목을 펼쳐 전송할 내용을 확인하고 선택하세요.</p>
             <div id="agent-sources"></div>
             <label><input type="checkbox" id="agent-use-profile" checked> 업무 프로필 포함</label>
+            <div id="kb-auto">
+              <label><input id="kb-auto-check" type="checkbox" checked> 관련 지식 자동 선택</label>
+              <small>질문에 맞는 기억과 과거 대화, 동기화한 자료를 최대 5건까지 추가합니다.</small>
+              <div id="kb-matches" aria-live="polite"></div>
+              <a href="#knowledge">지식 관리 →</a>
+            </div>
             <p id="agent-count" class="eyebrow" role="status"></p>
           </div>
           <div class="agent-main">
@@ -252,6 +316,10 @@
               <button type="button" class="outline" id="quick-expense">
                 ＋ 지출 기록
               </button>
+            </section>
+            <section data-widget="memory" class="card panel">
+              <div class="row"><h3 data-icon="note">AI Memory</h3><a href="#knowledge">지식 관리 →</a></div>
+              <div id="kb-widget"></div>
             </section>
             <section data-widget="news" class="card panel">
               <div class="row">
