@@ -21,8 +21,9 @@
     <link rel="stylesheet" href="assets/todo.css?v=13">
     <script src="assets/todo.js?v=13" defer></script>
     <link rel="stylesheet" href="assets/home.css?v=15">
-    <link rel="stylesheet" href="assets/chat.css?v=22">
-    <script src="assets/chat.js?v=22" defer></script>
+    <link rel="stylesheet" href="assets/chat.css?v=23">
+    <script src="assets/workspace.js?v=23" defer></script>
+    <script src="assets/chat.js?v=23" defer></script>
     <script src="assets/home.js?v=22" defer></script>
     <script src="assets/notes.js?v=17" defer></script>
     <script src="assets/desk.js?v=17" defer></script>
@@ -256,6 +257,37 @@
           <section class="card panel chat" data-widget="openai" aria-label="Open AI Agent"></section>
         </div>
       </section>
+      <template id="workspace-template">
+        <div class="workspace-tabs" role="group" aria-label="Open AI Agent 모드">
+          <button type="button" aria-pressed="true">ChatGPT Web</button>
+          <button type="button" aria-pressed="false">API Agent</button>
+        </div>
+        <div class="workspace-web">
+          <a class="workspace-launch" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 ↗</a>
+          <p class="muted">ChatGPT에 로그인한 계정으로 작업을 이어가세요.</p>
+          <div class="workspace-group">
+            <h4>내 프로젝트</h4>
+            <div data-links="project"></div>
+          </div>
+          <div class="workspace-group">
+            <h4>즐겨찾는 대화</h4>
+            <div data-links="conversation"></div>
+          </div>
+          <button type="button" class="outline workspace-add">＋ 바로가기 추가</button>
+          <form class="workspace-editor" hidden>
+            <label>이름<input name="title" type="text" maxlength="80" required placeholder="예) 주간 업무 보고"></label>
+            <label>ChatGPT 주소<input name="url" type="url" maxlength="4096" required
+              placeholder="https://chatgpt.com/…" autocomplete="off"></label>
+            <p class="muted">프로젝트나 대화를 열고 브라우저 주소창에서 복사하세요. 주소에 따라 자동으로 분류합니다.</p>
+            <div class="row">
+              <button type="button" class="workspace-remove">삭제</button>
+              <button type="button" class="chat-action">취소</button>
+              <button class="primary" type="submit">저장</button>
+            </div>
+          </form>
+          <p class="workspace-status" role="status"></p>
+        </div>
+      </template>
       <dialog id="layout-editor" aria-labelledby="layout-title">
         <div class="row">
           <h2 id="layout-title">위젯 배치</h2>
