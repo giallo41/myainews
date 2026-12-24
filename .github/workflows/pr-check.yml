@@ -44,6 +44,7 @@ jobs:
         run: |
           php tools/test-organizer.php
           php tools/test-agent.php
+          php tools/test-knowledge.php
           node tools/test-ledger.js
 
       - name: API smoke test (PHP built-in server)

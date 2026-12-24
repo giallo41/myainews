@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const nav = document.querySelector("nav");
-const pages = ["home", "agent", "todo", "ledger", "news", "stats", "settings"];
+const pages = ["home", "agent", "knowledge", "todo", "ledger", "news", "stats", "settings"];
 const state = {
   items: [],
   today: "",
@@ -57,6 +57,7 @@ function loginView() {
   resetTodos();
   resetChats();
   personalAgent.reset();
+  knowledge.reset();
   selectSettings("prefs");
   state.logged = false;
   nav.hidden = $("compose").hidden = true;
@@ -66,10 +67,12 @@ function loginView() {
 }
 function route() {
   if (!state.logged) return;
-  const page = pages.find((id) => location.hash === "#" + id) || "home";
+  const [tab, key, turn] = location.hash.slice(1).split("/");
+  const page = pages.includes(tab) ? tab : "home";
   $("compose").hidden = page !== "news";
   if (page === "home") {
     renderHome();
+    knowledge.widget();
     queueMicrotask(checkDate);
   }
   if (page === "todo" || page === "home") loadTodos();
@@ -82,7 +85,12 @@ function route() {
     if (a.hash === "#" + page) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  if (page === "agent") personalAgent.open();
+  if (page === "knowledge") knowledge.open(key);
+  if (page === "agent") {
+    personalAgent.open();
+    if (key) personalAgent.read(key, turn);
+    else personalAgent.recall();
+  }
   if (page === "stats") renderStats();
   if (page !== "settings") selectSettings("prefs");
 }

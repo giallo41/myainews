@@ -6,6 +6,7 @@ const widgetNames = {
   agenda: "일정",
   tasks: "오늘 할 일",
   money: "이번 달 지출",
+  memory: "AI Memory",
   news: "최근 뉴스·논문",
   scripture: "오늘의 묵상",
   notes: "오늘의 노트",
