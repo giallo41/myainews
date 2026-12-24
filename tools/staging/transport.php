@@ -53,6 +53,15 @@ function staging_todos(string $method, string $url, array $input): array
 
 function staging_reply(array $request): string
 {
+    if (isset($request['search'])) {
+        $terms = match(true) {
+            str_contains($request['search'],'고객')=>['사용자','피드백','의견'],
+            str_contains($request['search'],'보고')=>['리포트','결론','공유'],
+            str_contains($request['search'],'회의')=>['미팅','검토','데모'],
+            default=>['모바일','화면','개선'],
+        };
+        return json_encode(compact('terms'));
+    }
     $records = $request['records'] ?? [];
     $id = array_key_first($records);
     $answer = match ($request['task']) {
@@ -61,15 +70,20 @@ function staging_reply(array $request): string
         '할 일 추천'=>'회의 후속 조치를 검토하고 원하는 항목을 승인하세요.',
         default=>'업무 대화 · '.($request['question'] ?? ''),
     };
-    foreach (array_slice($records,0,4,true) as $key=>$row) {
+    foreach (array_slice($records,0,12,true) as $key=>$row) {
         $answer .= "\n\n".$row[1]." [$key]\n".mb_substr($row[2],0,130);
+    }
+    $memories = [];
+    if ($request['task']==='업무 대화' && !empty($request['question'])) {
+        $memories[] = ['title'=>'업무 대화에서 남긴 요청','kind'=>'선호',
+            'text'=>mb_substr($request['question'],0,800),'tags'=>'스테이징, 업무'];
     }
     $todos = [];
     if ($id && $request['task']==='할 일 추천') {
         $todos[] = ['title'=>'검토 내용 정리 및 팀 공유','reason'=>'선택한 자료의 후속 검토를 위한 예시입니다.',
             'priority'=>2,'due_date'=>date('Y-m-d',strtotime('+1 day')),'source'=>$id];
     }
-    return json_encode(['answer'=>"[모의 응답]\n".$answer,'todos'=>$todos]);
+    return json_encode(['answer'=>"[모의 응답]\n".$answer,'todos'=>$todos,'memories'=>$memories]);
 }
 
 function http_request(string $method,string $url,array $headers=[],?string $body=null,int $timeout=30,bool $follow=true): array

@@ -27,6 +27,8 @@ jobs:
       - name: Test application and isolated preview
         run: |
           php tools/test-agent.php
+          php tools/test-knowledge.php
+          php tools/test-organizer.php
           bash tools/smoke-test.sh
           python3 tools/staging/test.py
       - name: Build preview with a separate password and offline services

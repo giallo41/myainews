@@ -45,6 +45,20 @@ with tempfile.TemporaryDirectory() as folder:
             assert data["rows"], key
             if key != "personal":
                 selection[key] = dict(revision=data["revision"],indices=[0])
+        assert api("knowledge",action="notes")["total"] == 2
+        result = api("knowledge",action="search",query="고객",expand=True,provider="openai")
+        assert result["expanded"] and result["total"] >= 1
+        api("knowledge",action="save",kind="선호",title="보고서",text="결론을 먼저 작성")
+        item = api("knowledge",action="search",auto=True,query="보고서")["rows"][0]
+        chosen = [{k:item[k] for k in ("id","revision","offset")}]
+        chat = api("agent",action="run",mode="ask",question="보고서",knowledge=chosen,
+                   provider="gemini",model="gemini-2.5-flash")
+        turn = chat["turns"][0]
+        assert "결론을 먼저 작성" in turn["answer"] and turn["memories"]
+        assert api("knowledge",action="widget")["pending"] == 1
+        api("knowledge",action="accept",approved=True,thread=chat["id"],turn=turn["id"],index=0,
+            kind="선호",title="보고서 제목",text="짧게 작성")
+        assert api("knowledge",action="widget")["total"] == 2
         thread = api("agent", action="run", mode="brief", provider="openai", model="gpt-4o-mini",selection=selection)
         assert "모의 응답" in thread["turns"][0]["answer"]
         thread = api("agent", action="run", mode="suggest", provider="gemini", model="gemini-2.5-flash",

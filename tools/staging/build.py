@@ -67,7 +67,11 @@ replace("assets/agent.js", 'localStorage.setItem(key, value)', 'localStorage.set
 replace("assets/agent.js", 'localStorage.getItem(key)', 'localStorage.getItem("stage." + key)')
 replace("assets/agent.js", 'a.href = row.url;', '''a.href = row.url.startsWith("https://www.notion.so/")
       ? "api/sample.php?id=" + encodeURIComponent(row.url.split("/").pop())
-      : row.url.includes("#/todo") ? "#todo" : "#home";''')
+      : row.url.startsWith("#") ? row.url : row.url.includes("#/todo") ? "#todo" : "#home";''')
+replace("assets/knowledge.js", 'a.href = url;', '''a.href = url.startsWith("https://www.notion.so/")
+      ? "api/sample.php?id=" + encodeURIComponent(url.split("/").pop())
+      : url.includes("#/todo") ? "#todo" : url;''')
+replace("assets/knowledge.js", 'el("explain").textContent =', 'el("explain").textContent = "스테이징에서는 예시 연관어로 검색합니다."; const productionNotice =')
 replace("index.html", "<title>", "<title>[STAGING] ")
 replace("index.html", '<body>', f'''<body>
     <div class="stage-notice"><strong>STAGING</strong> 테스트 전용 · 예시 데이터와 모의 AI 응답 <small>{rev}</small></div>''')
