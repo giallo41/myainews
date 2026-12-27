@@ -1151,3 +1151,106 @@ button.wealth-group:focus-visible {
 #daily .row {
   flex-wrap: wrap;
 }
+
+#work-form,
+.work-recent {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+#work-form label,
+.work-recent h4 {
+  font-weight: 650;
+  font-size: 14px;
+  margin: 0;
+}
+#work-form small,
+.work-recent small,
+.work-row time {
+  color: var(--muted);
+  font-size: 12px;
+}
+#work-form textarea {
+  resize: vertical;
+  background: var(--soft);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 8px 0;
+  max-width: 100%;
+}
+#work-form .row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+#work-sync:empty,
+#work-list-status:empty {
+  display: none;
+}
+#work-sync:not(:empty) {
+  margin-right: auto;
+}
+.work-recent .row {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+#work-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 9px;
+}
+#work-list h5 {
+  font-size: 12px;
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin: 8px 0 2px;
+}
+#work-list h5:first-child {
+  margin-top: 0;
+}
+.work-row {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 13px;
+  padding: 8px 2px;
+}
+.work-row + .work-row {
+  border-top: 1px solid var(--line);
+}
+.work-row time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.work-row a,
+.work-row details {
+  min-width: 0;
+  flex: 1;
+}
+.work-row a {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+.work-title {
+  color: var(--ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.work-row a:hover .work-title {
+  color: var(--green);
+}
+.work-row summary {
+  cursor: pointer;
+}
+.work-row p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.work-row button {
+  font-size: 12px;
+  white-space: nowrap;
+}
