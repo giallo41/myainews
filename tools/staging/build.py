@@ -62,6 +62,8 @@ if (PHP_SAPI !== 'cli' && !str_starts_with($_SERVER['SCRIPT_NAME'], '/staging/ap
     fail('Wrong staging path', 404);
 }
 header('X-Robots-Tag: noindex, nofollow');""")
+replace("assets/notes.js", 'return "https://www.notion.so/" + page.replaceAll("-", "");',
+        'return "api/sample.php?id=" + encodeURIComponent(page);')
 replace("assets/chat.js", '"dashboard.chat.model."', '"stage.dashboard.chat.model."')
 replace("assets/agent.js", 'localStorage.setItem(key, value)', 'localStorage.setItem("stage." + key, value)')
 replace("assets/agent.js", 'localStorage.getItem(key)', 'localStorage.getItem("stage." + key)')

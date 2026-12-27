@@ -69,6 +69,17 @@ with tempfile.TemporaryDirectory() as folder:
         api("agent",action="approve",approved=True,id=thread["id"],turn=turn["id"],index=0,title="테스트 등록")
         assert len(api("todos")["items"]) == count+1
         assert (stage/"data/stage-tasks.php").is_file()
+        day = api("organizer")["today"]
+        ids = []
+        for key, note in [("a"*32,"기획 회의"),("b"*32,"세부 일정")]:
+            api("work-notes",action="add",date=day,key=key,text=note)
+            page_id = api("work-notes",action="send",date=day,key=key)["page"]
+            assert api("work-notes",action="send",date=day,key=key)["page"] == page_id
+            assert note in client.open(base+"api/sample.php?id="+page_id).read().decode()
+            ids.append(page_id)
+        items = api("work-notes",action="list",date=day)["items"]
+        assert len(items) == 4 and len(set(ids)) == 2
+        assert [row["page"] for row in items[:2]] == ids[::-1]
         assert not api("logout",action="logout")["loggedIn"]
         print("Staging package checks passed")
     finally:
