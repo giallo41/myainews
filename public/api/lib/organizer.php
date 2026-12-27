@@ -100,8 +100,10 @@ function desk_change(array $rows, array $input): array
         $row = desk_record($input);
         if ($row['kind'] === 'note') {
             $id = 'note-'.$row['date'];
+            $gratitudeOnly = ($input['field'] ?? '')==='gratitude';
+            if ($gratitudeOnly) $row['work'] = $rows[$id]['work'] ?? '';
             if (isset($input['previous'])) {
-                foreach (['gratitude','work'] as $field) {
+                foreach ($gratitudeOnly ? ['gratitude'] : ['gratitude','work'] as $field) {
                     if (($input['previous'][$field] ?? null) !== ($rows[$id][$field] ?? '')) {
                         throw new InvalidArgumentException('다른 곳에서 노트가 변경됐습니다. 작성한 내용을 복사한 뒤 새로고침하세요.');
                     }

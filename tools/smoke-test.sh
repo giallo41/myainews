@@ -106,6 +106,7 @@ check daily-protected 'wealth.php?daily=1' 'Unauthorized' -d '{}'
 check daily 'wealth.php?daily=1' '{"ok":true}' -H 'X-Ingest-Token: test-token' -d '{}'
 check todo-protected todos.php '로그인이 필요'
 check token-protected 'todos.php?configure=1' 'Unauthorized' -d 'mock-ast'
+check worknote-protected work-notes.php '로그인이 필요' -d '{}'
 check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check workspace-protected workspace.php '로그인이 필요'
@@ -144,6 +145,8 @@ check todo-remove todos.php '"ok":true' -d '{"action":"delete","id":"1"}'
 check todo-empty todos.php '"items":[]'
 check tasks organizer.php '"kind":"todo"' -d '{"action":"tasks","title":"회의 준비","date":"2025-01-01"}'
 check note organizer.php '테스트' -d '{"action":"save","kind":"note","gratitude":"테스트","date":"2025-01-01"}'
+check worknote-local work-notes.php '"key"' -d '{"action":"add","date":"2025-01-07","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","text":"첫 회의\n본문"}'
+check worknote-offline work-notes.php '"text":"첫 회의' -d '{"action":"list","date":"2025-01-07"}'
 check notion-setup 'notion.php?configure=1' '"connected":true' -H 'X-Ingest-Token: test-token' -d 'mock-notion'
 check notion-check notion.php '업무노트 연결됨' -d '{"action":"check"}'
 check notion-pending notion.php '"status":"pending"' -d '{"action":"pull","date":"2025-01-01"}'
@@ -229,6 +232,24 @@ check kb-remove knowledge.php '"ok":true' -d "{\"action\":\"remove\",\"id\":\"m-
 check kb-removed knowledge.php '"total":0' -d '{"action":"search","filter":"memory"}'
 check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
 check agent-task todos.php '승인한 업무'
+check worknote-empty work-notes.php '내용을 확인' -d '{"action":"add","key":"cccccccccccccccccccccccccccccccc","date":"2025-01-07","text":" "}'
+check worknote-replay work-notes.php '"key"' -d '{"action":"add","date":"2025-01-07","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","text":"첫 회의\n본문"}'
+check worknote-mismatch work-notes.php '이미 저장' -d '{"action":"add","date":"2025-01-07","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","text":"다른 글"}'
+for _ in 1 2; do
+  check worknote-send work-notes.php '"page":"day' -d '{"action":"send","date":"2025-01-07","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+done
+check worknote-second work-notes.php '"key"' -d '{"action":"add","date":"2025-01-07","key":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","text":"두 번째 회의"}'
+check worknote-new work-notes.php '"page":"day' -d '{"action":"send","date":"2025-01-07","key":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'
+check worknote-gratitude organizer.php '"work":"업무"' -d '{"action":"save","kind":"note","field":"gratitude","gratitude":"감사 수정","previous":{"gratitude":"원격"},"date":"2025-01-01"}'
+check worknote-isolated notion.php '"page":"day0"' -d '{"action":"sync","date":"2025-01-01","field":"gratitude"}'
+[[ "$result" != *'"work":'* ]]
+check worknote-week work-notes.php '"start":"2025-01-01"' -d '{"action":"list","date":"2025-01-07"}'
+printf '%s' "$result" | php -r '
+  $items=json_decode(stream_get_contents(STDIN),true)["items"];
+  if (array_column($items,"title")!==["두 번째 회의","첫 회의","업무"] ||
+      count(array_unique(array_column($items,"page")))!==3 || array_column($items,"text")) exit(1);'
+check worknote-cutoff work-notes.php '"start":"2025-01-02"' -d '{"action":"list","date":"2025-01-08"}'
+[[ "$result" != *'"legacy"'* ]]
 check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'
 touch public/check-prompt
 payload='{"url":"https://example.org/test","text":"A research paper on retrieval systems. This sample is long enough to exercise the full archive path without calling a paid API."}'

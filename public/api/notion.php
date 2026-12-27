@@ -52,9 +52,9 @@ try {
     if (!in_array($action,['pull','sync','resolve'],true)) fail('요청을 확인하세요.');
     $date = desk_date($input['date'] ?? null);
     $fields = NOTE_PARENTS;
-    if ($action === 'resolve') {
+    if ($action === 'resolve' || isset($input['field'])) {
         $field = $input['field'] ?? '';
-        if (!isset($fields[$field]) || !in_array($input['choice'] ?? '',['remote','local'],true)) fail('선택을 확인하세요.');
+        if (!isset($fields[$field]) || ($action==='resolve' && !in_array($input['choice'] ?? '',['remote','local'],true))) fail('선택을 확인하세요.');
         $fields = [$field=>$fields[$field]];
     }
     $result = [];
