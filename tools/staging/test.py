@@ -80,6 +80,10 @@ with tempfile.TemporaryDirectory() as folder:
         items = api("work-notes",action="list",date=day)["items"]
         assert len(items) == 4 and len(set(ids)) == 2
         assert [row["page"] for row in items[:2]] == ids[::-1]
+        api("work-notes",action="add",date=day,key="c"*32,format="markdown",text="## 회의록\n- [ ] 자료 <준비>")
+        md_id = api("work-notes",action="send",date=day,key="c"*32)["page"]
+        sample = client.open(base+"api/sample.php?id="+md_id).read().decode()
+        assert "renderWorkMarkdown" in sample and "&lt;준비&gt;" in sample
         assert not api("logout",action="logout")["loggedIn"]
         print("Staging package checks passed")
     finally:
