@@ -16,7 +16,13 @@ function renderWorkMarkdown(container, source) {
     link.rel = "noopener noreferrer";
   }
   for (const li of container.querySelectorAll("li")) {
-    const first = li.firstChild;
+    // Blank lines in a Markdown list wrap each item in a paragraph.
+    const first =
+      li.firstElementChild?.matches("p") &&
+      (li.firstChild === li.firstElementChild ||
+        !li.firstChild.textContent.trim())
+        ? li.firstElementChild.firstChild
+        : li.firstChild;
     if (first?.nodeType !== Node.TEXT_NODE || !/^\[[ xX]\] /.test(first.data))
       continue;
     li.classList.add("work-task");
@@ -25,7 +31,7 @@ function renderWorkMarkdown(container, source) {
     check.disabled = true;
     check.checked = first.data[1] !== " ";
     first.deleteData(0, 4);
-    li.prepend(check);
+    first.before(check);
   }
 }
 
@@ -36,6 +42,7 @@ function showWorkPreview(preview) {
   input.hidden = preview;
   output.hidden = !preview;
   toggle.setAttribute("aria-expanded", String(preview));
+  $("work-preview-label").hidden = !preview;
   toggle.textContent = preview ? "편집" : "미리보기";
   for (const tool of document.querySelectorAll(".work-tools [data-format]"))
     tool.hidden = preview;
