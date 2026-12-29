@@ -1170,13 +1170,147 @@ button.wealth-group:focus-visible {
   color: var(--muted);
   font-size: 12px;
 }
-#work-form textarea {
-  resize: vertical;
+.work-editor {
+  margin: 8px 0 4px;
   background: var(--soft);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.work-editor:focus-within {
+  border-color: var(--green);
+}
+.work-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.work-tools button {
+  min-width: 32px;
+  min-height: 34px;
+  border-radius: 6px;
   font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.work-tools button:hover,
+.work-tools button:focus-visible {
+  background: var(--tint);
+  color: var(--green);
+}
+.work-tools svg {
+  display: block;
+  width: 18px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#work-preview-label {
+  padding-left: 8px;
+}
+#work-toggle {
+  margin-left: auto;
+  padding: 0 7px;
+  font-size: 13px;
+  color: var(--green);
+}
+#work-form textarea,
+#work-preview {
+  display: block;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 12px;
+  font-size: 16px;
   line-height: 1.55;
-  margin: 8px 0;
+  resize: vertical;
   max-width: 100%;
+}
+#work-form textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+#work-preview {
+  height: calc(15.5em + 20px);
+  overflow: auto;
+}
+#work-hint {
+  display: block;
+  margin-bottom: 8px;
+}
+.work-markdown {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.work-markdown :is(h1, h2, h3, h4, h5, h6) {
+  display: block;
+  letter-spacing: normal;
+  line-height: 1.4;
+  margin: 1em 0 0.5em;
+  font-size: 1.05em;
+}
+.work-markdown h1 {
+  font-size: 1.35em;
+}
+.work-markdown h2 {
+  font-size: 1.2em;
+}
+.work-markdown :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0.6em 0;
+}
+.work-markdown > :first-child {
+  margin-top: 0;
+}
+.work-markdown :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.work-markdown .work-task {
+  list-style: none;
+}
+.work-markdown .work-task input {
+  width: 1em;
+  margin: 0 0.4em 0 -1.4em;
+  accent-color: var(--green);
+}
+.work-markdown blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--green);
+  color: var(--muted);
+}
+.work-markdown code {
+  background: var(--tint);
+  border-radius: 4px;
+  padding: 0.1em 0.25em;
+  font-size: 0.9em;
+}
+.work-markdown pre {
+  overflow: auto;
+  background: var(--tint);
+  padding: 10px;
+  border-radius: 6px;
+}
+.work-markdown pre code {
+  padding: 0;
+}
+.work-markdown a {
+  font-size: inherit;
+  text-decoration: underline;
+}
+.work-markdown table {
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.work-markdown :is(th, td) {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
 }
 #work-form .row {
   flex-wrap: wrap;
@@ -1225,12 +1359,12 @@ button.wealth-group:focus-visible {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
-.work-row a,
+.work-row > a,
 .work-row details {
   min-width: 0;
   flex: 1;
 }
-.work-row a {
+.work-row > a {
   display: flex;
   gap: 6px;
   justify-content: space-between;
@@ -1246,7 +1380,7 @@ button.wealth-group:focus-visible {
 .work-row summary {
   cursor: pointer;
 }
-.work-row p {
+.work-row .work-markdown > p:only-child {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

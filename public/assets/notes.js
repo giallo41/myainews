@@ -108,6 +108,7 @@ async function syncNote(action, extra = {}) {
 function loadNote() {
   desk.noteDate = $("note-day").value;
   $("work-note").value = $("work-sync").textContent = "";
+  showWorkPreview(false);
   workKey = "";
   $("work-list").replaceChildren();
   $("work-range").textContent = "";
@@ -221,7 +222,10 @@ function workRow(item) {
     const details = node("details");
     const summary = node("summary");
     summary.append(title);
-    details.append(summary, node("p", item.text));
+    const body = node("div", null, "work-markdown");
+    if (item.format === "markdown") renderWorkMarkdown(body, item.text);
+    else body.append(node("p", item.text));
+    details.append(summary, body);
     const retry = button("Notion에 전송", "chat-action", async () => {
       if (desk.noteBusy) return;
       lockNote(true);
@@ -305,6 +309,7 @@ async function sendWork(item) {
   loadWork();
 }
 
+initWorkEditor();
 $("work-refresh").onclick = loadWork;
 $("work-note").oninput = () => {
   workKey = "";
@@ -327,8 +332,10 @@ $("work-form").onsubmit = async (e) => {
       date,
       key: workKey,
       text: input.value,
+      format: "markdown",
     });
     input.value = workKey = "";
+    showWorkPreview(false);
     markDraft();
     await sendWork({ key, date });
   } catch (err) {

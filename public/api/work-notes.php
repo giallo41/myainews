@@ -12,7 +12,12 @@ try {
     $date = desk_date($input['date'] ?? '');
     if ($action==='add') {
         $key = work_key($input['key'] ?? null);
-        work_add($date,$key,desk_string($input['text'] ?? '',8000));
+        $format = $input['format'] ?? 'plain';
+        if (!in_array($format,['plain','markdown'],true)) fail('노트 형식을 확인하세요.',422);
+        $text = $input['text'] ?? '';
+        $trimmed = desk_string($text,8000);
+        // Leading indentation and trailing spaces have meaning in Markdown.
+        work_add($date,$key,$format==='markdown' ? $text : $trimmed,$format);
         json_out(['key'=>$key]);
     }
     $cfg = store_read('notion-config',[]);

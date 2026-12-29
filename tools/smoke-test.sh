@@ -250,6 +250,14 @@ printf '%s' "$result" | php -r '
       count(array_unique(array_column($items,"page")))!==3 || array_column($items,"text")) exit(1);'
 check worknote-cutoff work-notes.php '"start":"2025-01-02"' -d '{"action":"list","date":"2025-01-08"}'
 [[ "$result" != *'"legacy"'* ]]
+check worknote-md work-notes.php '"key"' -d '{"action":"add","date":"2025-01-08","key":"dddddddddddddddddddddddddddddddd","format":"markdown","text":"## **검토 회의**\n\n- [ ] 자료 준비  \n    세부 항목\n"}'
+check worknote-md-send work-notes.php '"page":"day' -d '{"action":"send","date":"2025-01-08","key":"dddddddddddddddddddddddddddddddd"}'
+printf '%s' "$result" | php -r '
+  require "public/api/_bootstrap.php";
+  $id = json_decode(stream_get_contents(STDIN),true)["page"];
+  $page = store_read("mock-pages")[$id];
+  if (!str_ends_with($page["title"]," · 검토 회의") || $page["markdown"]!=="## **검토 회의**\n\n- [ ] 자료 준비  \n    세부 항목\n") exit(1);'
+check worknote-md-list work-notes.php '"title":"검토 회의"' -d '{"action":"list","date":"2025-01-08"}'
 check custom settings.php '"prompt":"custom request"' -d '{"provider":"openai","prompt":"custom request"}'
 touch public/check-prompt
 payload='{"url":"https://example.org/test","text":"A research paper on retrieval systems. This sample is long enough to exercise the full archive path without calling a paid API."}'
