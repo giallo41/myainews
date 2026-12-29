@@ -1211,6 +1211,9 @@ button.wealth-group:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#work-preview-label {
+  padding-left: 8px;
+}
 #work-toggle {
   margin-left: auto;
   padding: 0 7px;
