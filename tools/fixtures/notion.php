@@ -14,9 +14,16 @@ function mock_notion($method,$url,$headers,$body) {
     ]]]);
     if ($path === 'pages' && $method === 'POST') {
         $id = 'day'.count($pages);
+        if (isset($data['markdown'])) {
+            if (isset($data['children']) || ($data['markdown_version'] ?? '')!=='v2'
+                || $data['parent']['page_id']!=='parent2') return [400,''];
+            // Keep the source available to mock block readers without parsing it as HTML.
+            $parts = [['type'=>'text','text'=>['content'=>$data['markdown']]]];
+        } else $parts = $data['children'][0]['paragraph']['rich_text'];
         $pages[$id] = ['id'=>$id,'parent'=>$data['parent'],'title'=>$data['properties']['title']['title'][0]['text']['content'],
             'block'=>['type'=>'paragraph','parent'=>['page_id'=>$id],'id'=>'p'.$id,
-                'paragraph'=>['rich_text'=>$rich($data['children'][0]['paragraph']['rich_text'])]]];
+                'paragraph'=>['rich_text'=>$rich($parts)]]];
+        if (isset($data['markdown'])) $pages[$id]['markdown'] = $data['markdown'];
         store_write('mock-pages',$pages);
         return $json(['id'=>$id]);
     }

@@ -12,18 +12,24 @@ function work_key(mixed $value): string
 }
 
 // A stable browser-generated key distinguishes a retried request from another save.
-function work_add(string $date, string $key, string $text): array
+function work_add(string $date, string $key, string $text, string $format='plain'): array
 {
-    $rows = store_update('work-notes/'.$date,function($rows) use($date,$key,$text) {
+    $rows = store_update('work-notes/'.$date,function($rows) use($date,$key,$text,$format) {
         if (isset($rows[$key])) {
-            if ($rows[$key]['text']!==$text) throw new InvalidArgumentException('이미 저장된 요청입니다. 목록을 새로고침하세요.');
+            if ($rows[$key]['text']!==$text || ($rows[$key]['format'] ?? 'plain')!==$format) throw new InvalidArgumentException('이미 저장된 요청입니다. 목록을 새로고침하세요.');
             return $rows;
         }
         $time = date('H:i:s');
-        $title = text_cut(trim(preg_split('/\R/u',$text,2)[0]),64);
+        $first = trim(preg_split('/\R/u',trim($text),2)[0]);
+        if ($format==='markdown') {
+            $label = preg_replace('/^(?:#{1,6}|>|[-+*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/u','',$first);
+            $label = preg_replace('/(\*\*|__|~{2}|\x60)(.+?)\1/u','$2',$label);
+            if (trim($label)!=='') $first = trim($label);
+        }
+        $title = text_cut($first,64);
         $number = count($rows)+1;
         $pageTitle = notion_title($date).' '.substr($time,0,5).' #'.$number.' · '.$title;
-        $rows[$key] = compact('date','time','title','text','number','pageTitle');
+        $rows[$key] = compact('date','time','title','text','format','number','pageTitle');
         return $rows;
     });
     return $rows[$key];
@@ -42,11 +48,13 @@ function work_create_page(callable $api,string $parent,array $row): string
         }
         if ($found) return $found;
     }
+    $content = ($row['format'] ?? 'plain')==='markdown'
+        ? ['markdown'=>$row['text'],'markdown_version'=>'v2']
+        : ['children'=>[['object'=>'block','type'=>'paragraph','paragraph'=>['rich_text'=>notion_rich($row['text'])]]]];
     $page = $api('POST','pages',[
         'parent'=>['type'=>'page_id','page_id'=>$parent],
         'properties'=>['title'=>['type'=>'title','title'=>notion_rich($row['pageTitle'])]],
-        'children'=>[['object'=>'block','type'=>'paragraph','paragraph'=>['rich_text'=>notion_rich($row['text'])]]],
-    ]);
+    ] + $content);
     return $page['id'] ?? throw new RuntimeException();
 }
 
