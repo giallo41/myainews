@@ -84,6 +84,17 @@ with tempfile.TemporaryDirectory() as folder:
         md_id = api("work-notes",action="send",date=day,key="c"*32)["page"]
         sample = client.open(base+"api/sample.php?id="+md_id).read().decode()
         assert "renderWorkMarkdown" in sample and "&lt;준비&gt;" in sample
+        brief = api("morning",action="open")
+        if brief["status"] == "early":
+            brief = api("morning",action="refresh")
+        assert brief["status"] == "ready" and len(brief["focus"]) == 3
+        assert brief["counts"]["late"] >= 1 and brief["counts"]["today"] >= 2
+        assert "아침 산책" not in str(brief) and "제품 검토 회의" in str(brief)
+        assert api("morning",action="open")["thread"] == brief["thread"]
+        turn = api("agent",action="read",id=brief["thread"])["turns"][0]
+        assert turn["sources"] and turn["provider"] == "openai" and not turn["todos"]
+        assert api("morning",action="configure",enabled=False)["status"] == "off"
+        assert api("morning",action="open")["status"] == "off"
         assert not api("logout",action="logout")["loggedIn"]
         print("Staging package checks passed")
     finally:

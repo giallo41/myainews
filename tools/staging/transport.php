@@ -5,7 +5,12 @@ require_once __DIR__.'/staging-notion.php';
 
 function staging_init(): void
 {
-    if (store_exists('staging-ready')) return;
+    if (!store_exists('staging-ready')) staging_seed();
+    staging_morning();
+}
+
+function staging_seed(): void
+{
     store_update('staging-ready',function($ready) {
         if ($ready) return $ready;
         store_write('ast-todo-token',['token'=>'offline']);
@@ -29,6 +34,30 @@ function staging_init(): void
         ]);
         return ['initialized'=>true];
     });
+}
+
+function staging_morning(): void
+{
+    if (!store_exists('stage-morning-seed')) {
+        store_update('stage-morning-seed',function($ready) {
+            if ($ready) return $ready;
+            store_update('stage-tasks',function($tasks) {
+                foreach ([
+                    ['고객사에 견적 수정본 보내기','yesterday','17:00',3],
+                    ['모바일 화면 비교 자료 준비','today','10:00',3],
+                    ['사용자 의견 요약 공유','today','16:00',2],
+                    ['다음 주 데모 일정 조율','+3 days','11:00',2],
+                ] as $i=>[$title,$when,$due_time,$priority]) {
+                    $id = 'morning'.$i;
+                    $tasks[$id] ??= compact('id','title','due_time','priority') +
+                        ['done'=>false,'due_date'=>date('Y-m-d',strtotime($when))];
+                }
+                return $tasks;
+            });
+            if (!store_exists('morning-enabled')) store_write('morning-enabled',true);
+            return ['initialized'=>true];
+        });
+    }
 }
 
 function staging_todos(string $method, string $url, array $input): array
@@ -63,6 +92,29 @@ function staging_reply(array $request): string
         return json_encode(compact('terms'));
     }
     $records = $request['records'] ?? [];
+    if ($request['task']==='아침 업무 브리핑') {
+        $focus = [];
+        $follow = null;
+        $reasons = [
+            '고객사에 견적 수정본 보내기'=>'기한이 지난 건입니다. 발송 여부를 확인하고 고객사에 회신하세요.',
+            '모바일 화면 비교 자료 준비'=>'10시 30분 제품 검토 회의에서 변경 전후 화면을 비교할 수 있게 정리하세요.',
+            '사용자 의견 요약 공유'=>'내일 회의에서 결정할 항목을 추려 팀에 먼저 공유하세요.',
+            '사용자 의견 분류'=>'내일 피드백 회의에 쓸 의견을 주제별로 묶어 두세요.',
+        ];
+        foreach ($records as $source=>[$kind,$title,$body]) {
+            if ($kind==='AST Plan 할 일' && count($focus)<3) {
+                $reason = $reasons[$title] ?? '마감과 중요도를 확인하고 다음 작업을 정하세요.';
+                $focus[] = compact('source','title','reason');
+            }
+            if ($kind==='업무 일정' && str_contains($body,'사용자 피드백 회의')) {
+                $follow = ['source'=>$source,'text'=>'내일 사용자 피드백 회의에서 결정해야 할 쟁점과 담당자를 미리 확인하세요.'];
+            }
+        }
+        $summary = $focus ? '오늘은 ‘'.$focus[0]['title'].'’부터 시작하세요.' : '오늘의 업무 일정과 최근 노트를 확인하세요.';
+        if (in_array('모바일 화면 비교 자료 준비',array_column($focus,'title'),true))
+            $summary .= ' 제품 검토 회의 전에는 모바일 화면 비교 자료를 준비하세요.';
+        return json_encode(compact('summary','focus','follow'));
+    }
     $id = array_key_first($records);
     $answer = match ($request['task']) {
         '오늘의 브리핑'=>"오늘의 브리핑\n선택 자료에서 오늘 일정과 마감 업무를 먼저 확인하세요.",
@@ -135,6 +187,9 @@ function dashboard_fetch(string $url): string
         $time = $personal ? '080000' : '103000';
         $title = $personal ? '아침 산책' : ($when==='today' ? '제품 검토 회의' : '사용자 피드백 회의');
         $ics .= "BEGIN:VEVENT\r\nUID:$day\r\nDTSTART:".$day."T$time\r\nDURATION:PT30M\r\nSUMMARY:$title\r\nEND:VEVENT\r\n";
+    }
+    if (!$personal) {
+        $ics .= "BEGIN:VEVENT\r\nUID:review\r\nDTSTART:".date('Ymd')."T150000\r\nDURATION:PT30M\r\nSUMMARY:개발팀 진행 상황 공유\r\nEND:VEVENT\r\n";
     }
     return $ics."END:VCALENDAR\r\n";
 }

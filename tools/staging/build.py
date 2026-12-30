@@ -74,6 +74,9 @@ replace("assets/knowledge.js", 'a.href = url;', '''a.href = url.startsWith("http
       ? "api/sample.php?id=" + encodeURIComponent(url.split("/").pop())
       : url.includes("#/todo") ? "#todo" : url;''')
 replace("assets/knowledge.js", 'el("explain").textContent =', 'el("explain").textContent = "스테이징에서는 예시 연관어로 검색합니다."; const productionNotice =')
+replace("assets/morning.js", "API 비용이 발생할 수 있습니다.", "스테이징에서는 예시 데이터만 사용합니다.")
+replace("index.html", "OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.",
+        "사용해 모의 응답을 만듭니다. 결과는 스테이징 AI Agent 대화에만 저장됩니다.")
 replace("index.html", "<title>", "<title>[STAGING] ")
 replace("index.html", '<body>', f'''<body>
     <div class="stage-notice"><strong>STAGING</strong> 테스트 전용 · 예시 데이터와 모의 AI 응답 <small>{rev}</small></div>''')
