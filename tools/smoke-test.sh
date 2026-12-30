@@ -39,7 +39,7 @@ function http_request($method,$url,$headers,$body,$timeout) {
     }
     $payload = json_decode($body ?? '{}', true);
     if ($method==='GET' && str_contains($url,'/models')) {
-        if (str_contains($url,'openai.com')) return [200,'{"data":[{"id":"gpt-4o-mini"},{"id":"gpt-test"},{"id":"gpt-image"}]}'];
+        if (str_contains($url,'openai.com')) return [200,'{"data":[{"id":"gpt-4o-mini"},{"id":"gpt-test"},{"id":"gpt-image"},{"id":"gpt-unavailable"}]}'];
         return [200,'{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-test","supportedGenerationMethods":["generateContent"]}]}'];
     }
     if (isset($payload['instructions']) || isset($payload['systemInstruction']) && isset($payload['generationConfig']['maxOutputTokens'])) {
@@ -57,7 +57,11 @@ function http_request($method,$url,$headers,$body,$timeout) {
         if(isset($context['records']['S1']) && $context['records']['S1'][0]==='AI Memory') $out['answer']=$context['records']['S1'][2].' [S1]';
         if (($context['task'] ?? '')==='아침 업무 브리핑') {
             if (!$open || $payload['store']!==false || empty($context['records']) ||
-                !empty($context['previous']) || ($context['profile']['role'] ?? '')!=='담당자') return [400,''];
+                !empty($context['previous']) || ($context['outputFormat'] ?? '')!=='JSON') return [400,''];
+            if ($payload['model']==='gpt-unavailable') return [400,''];
+            if ($context['records']['S1'][1]==='예시 회의 자료 준비') {
+                if ($context['profile']!==[] || count($context['records'])!==1 || $payload['model']!=='gpt-test') return [400,''];
+            } elseif (($context['profile']['role'] ?? '')!=='담당자') return [400,''];
             $out = ['summary'=>'아침 테스트','focus'=>[['source'=>'S999','title'=>'가짜'],['source'=>'S1','title'=>'준비','reason'=>'근거']]];
         }
         $answer=json_encode($out);
@@ -116,6 +120,7 @@ check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check workspace-protected workspace.php '로그인이 필요'
 check knowledge-protected knowledge.php '로그인이 필요' -d '{"action":"search"}'
+check morning-model-protected morning-model.php '로그인이 필요'
 check morning-protected morning.php '로그인이 필요' -d '{"action":"open"}'
 check agent-protected agent.php '로그인이 필요' -d '{"action":"list"}'
 check chat-protected 'chat.php?provider=openai' '로그인이 필요' -d '{}'
@@ -237,6 +242,13 @@ check kb-derived knowledge.php '"total":0' -d '{"action":"search","auto":true,"q
 check kb-remove knowledge.php '"ok":true' -d "{\"action\":\"remove\",\"id\":\"m-$turn-0\"}"
 check kb-removed knowledge.php '"total":0' -d '{"action":"search","filter":"memory"}'
 check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
+check morning-model-list 'morning-model.php?refresh=1' '"selected":""'
+[[ "$result" == *'gpt-test'* && "$result" != *'gpt-image'* ]]
+check morning-model-invalid morning-model.php '사용 가능한' -d '{"action":"save","model":"gpt-image"}'
+check morning-model-incompatible morning-model.php '다른 모델' -d '{"action":"test","model":"gpt-unavailable"}'
+check morning-model-test morning-model.php '"model":"gpt-test"' -d '{"action":"test","model":"gpt-test"}'
+check morning-model-unchanged morning-model.php '"selected":""'
+[[ ! -f public/data/morning-day.php ]]
 check morning-off morning.php '"status":"off"' -d '{"action":"open"}'
 check morning-enable morning.php '"status":' -d '{"action":"configure","enabled":true}'
 if [[ "$result" == *'"early"'* ]]; then
@@ -245,10 +257,18 @@ fi
 [[ "$result" == *'아침 테스트'* && "$result" != *'가짜'* ]]
 brief=$(printf '%s' "$result" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["thread"];')
 [[ -n "$brief" ]]
+[[ "$result" == *'"model":"gpt-4o-mini"'* ]]
+check morning-model-save morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test"}'
+check morning-model-persist morning-model.php '"selected":"gpt-test"'
+check morning-summary-unchanged settings.php '"openai":"gpt-4o-mini"'
 check morning-cache morning.php "$brief" -d '{"action":"open"}'
 check morning-delete agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$brief\"}"
 check morning-no-replay morning.php '"deleted"' -d '{"action":"open"}'
+check morning-model-switch morning-model.php '"model":"gpt-unavailable"' -d '{"action":"save","model":"gpt-unavailable"}'
+check morning-model-failure morning.php '다른 모델' -d '{"action":"refresh"}'
+check morning-model-recover morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test"}'
 check morning-regenerate morning.php '아침 테스트' -d '{"action":"refresh"}'
+[[ "$result" == *'"model":"gpt-test"'* ]]
 check morning-disable morning.php '"off"' -d '{"action":"configure","enabled":false}'
 check agent-task todos.php '승인한 업무'
 check worknote-empty work-notes.php '내용을 확인' -d '{"action":"add","key":"cccccccccccccccccccccccccccccccc","date":"2025-01-07","text":" "}'
@@ -290,6 +310,8 @@ check refresh archive.php '"cached":false' -d "${payload%\}},\"refresh\":true}"
 check gemini "archive.php?id=$id" '"model":"gemini'
 rm public/check-prompt
 check restore settings.php '"prompt":"AI 산업' -d '{"provider":"gemini","prompt":""}'
+check morning-model-independent morning-model.php '"selected":"gpt-test"'
+check morning-model-default morning-model.php '"model":"gpt-4o-mini"' -d '{"action":"save","model":""}'
 check saved settings.php '"prompt":"AI 산업'
 curl -fsS -c other -H 'Content-Type: application/json' -d '{"password":"test-pass"}' "$base/login.php" >/dev/null
 check wrong password.php '현재 비밀번호가 올바르지' -d '{"current":"wrong","password":"another-test-pass","confirm":"another-test-pass"}'

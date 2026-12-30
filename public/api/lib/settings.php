@@ -38,6 +38,7 @@ function settings_get(): array
         'prompt' => ($saved['archivePrompt'] ?? '') !== '' ? $saved['archivePrompt'] : DEFAULT_ARCHIVE_PROMPT,
         'provider' => isset(LLM_PROVIDERS[$provider]) ? $provider : $defaults['provider'],
         'models' => $models,
+        'morningModel' => $saved['morningModel'] ?? '',
     ];
 }
 
