@@ -58,6 +58,11 @@ function http_request($method,$url,$headers,$body,$timeout) {
         if (($context['task'] ?? '')==='아침 업무 브리핑') {
             if (!$open || $payload['store']!==false || empty($context['records']) ||
                 !empty($context['previous']) || ($context['outputFormat'] ?? '')!=='JSON') return [400,''];
+            if (($context['noteInfo']['weeks'] ?? 0)===2) {
+                $notes=array_filter($context['records'],fn($r)=>$r[0]==='Notion 업무노트');
+                if (count($notes)!==14 || !in_array("업무노트 13",array_column($notes,2),true) ||
+                    in_array("업무노트 14",array_column($notes,2),true)) return [400,''];
+            }
             if ($payload['model']==='gpt-unavailable') return [400,''];
             if ($context['records']['S1'][1]==='예시 회의 자료 준비') {
                 if ($context['profile']!==[] || count($context['records'])!==1 || $payload['model']!=='gpt-test') return [400,''];
@@ -244,6 +249,10 @@ check kb-removed knowledge.php '"total":0' -d '{"action":"search","filter":"memo
 check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
 check morning-model-list 'morning-model.php?refresh=1' '"selected":""'
 [[ "$result" == *'gpt-test'* && "$result" != *'gpt-image'* ]]
+[[ "$result" == *'"noteWeeks":1,'* ]]
+for span in 0 13 1.5 '"2"' null; do
+  check morning-week-invalid morning-model.php '분석 기간' -d "{\"action\":\"save\",\"model\":\"gpt-test\",\"noteWeeks\":$span}"
+done
 check morning-model-invalid morning-model.php '사용 가능한' -d '{"action":"save","model":"gpt-image"}'
 check morning-model-incompatible morning-model.php '다른 모델' -d '{"action":"test","model":"gpt-unavailable"}'
 check morning-model-test morning-model.php '"model":"gpt-test"' -d '{"action":"test","model":"gpt-test"}'
@@ -289,6 +298,27 @@ check morning-model-failure morning.php '다른 모델' -d '{"action":"refresh"}
 check morning-model-recover morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test"}'
 check morning-regenerate morning.php '아침 테스트' -d '{"action":"refresh"}'
 [[ "$result" == *'"model":"gpt-test"'* ]]
+check morning-period-save morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test","noteWeeks":2}'
+check morning-period-selected morning-model.php '"noteWeeks":2'
+check morning-period-cache morning.php '"weeks":1' -d '{"action":"open"}'
+php -r '
+require "public/api/_bootstrap.php";
+$pages=store_read("mock-pages",[]);
+foreach (range(1,14) as $i) {
+    $id="span".$i;
+    $pages[$id]=["id"=>$id,"parent"=>["page_id"=>"parent2"],"title"=>date("Y-m-d",strtotime("-$i days")),
+        "block"=>["type"=>"paragraph","paragraph"=>["rich_text"=>[["plain_text"=>"업무노트 $i"]]]]];
+}
+store_write("mock-pages",$pages);'
+check morning-batch-start morning.php '"remaining":6' -d '{"action":"refresh"}'
+check morning-batch-finish morning.php '"noteInfo":{"weeks":2,"count":14}' -d '{"action":"open"}'
+check morning-batch-cache morning.php '"noteInfo":{"weeks":2,"count":14}' -d '{"action":"open"}'
+php -r '
+require "public/api/_bootstrap.php";
+if (store_read("morning-progress")) exit(1);
+$pages=store_read("mock-pages",[]);
+foreach (range(1,14) as $i) unset($pages["span".$i]);
+store_write("mock-pages",$pages);'
 check morning-disable morning.php '"off"' -d '{"action":"configure","enabled":false}'
 check agent-task todos.php '승인한 업무'
 check worknote-empty work-notes.php '내용을 확인' -d '{"action":"add","key":"cccccccccccccccccccccccccccccccc","date":"2025-01-07","text":" "}'
@@ -332,6 +362,7 @@ rm public/check-prompt
 check restore settings.php '"prompt":"AI 산업' -d '{"provider":"gemini","prompt":""}'
 check morning-model-independent morning-model.php '"selected":"gpt-test"'
 check morning-model-default morning-model.php '"model":"gpt-4o-mini"' -d '{"action":"save","model":""}'
+check morning-period-preserved morning-model.php '"noteWeeks":2'
 check saved settings.php '"prompt":"AI 산업'
 curl -fsS -c other -H 'Content-Type: application/json' -d '{"password":"test-pass"}' "$base/login.php" >/dev/null
 check wrong password.php '현재 비밀번호가 올바르지' -d '{"current":"wrong","password":"another-test-pass","confirm":"another-test-pass"}'

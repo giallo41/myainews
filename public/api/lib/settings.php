@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const MORNING_MAX_WEEKS = 12;
+
 const DEFAULT_ARCHIVE_PROMPT = <<<'TXT'
 AI 산업과 연구를 분석하는 독자를 위해 원문의 핵심 주장, 근거, 한계를 중심으로 정리하세요.
 영어와 한국어 요약은 각각 3~5문장으로 작성하고 두 요약에 동일한 사실을 담으세요.
@@ -39,6 +41,7 @@ function settings_get(): array
         'provider' => isset(LLM_PROVIDERS[$provider]) ? $provider : $defaults['provider'],
         'models' => $models,
         'morningModel' => $saved['morningModel'] ?? '',
+        'morningNoteWeeks' => $saved['morningNoteWeeks'] ?? 1,
     ];
 }
 
