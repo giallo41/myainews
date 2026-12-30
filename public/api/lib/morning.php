@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/agent.php';
+require_once __DIR__.'/morning_notes.php';
 
 function morning_open_tasks(array $blocked): array
 {
@@ -25,7 +26,7 @@ function morning_counts(array $openTasks, DateTimeImmutable $day): array
 }
 
 // Keep automatic reads independent of the selections being reviewed in AI Agent.
-function morning_sources(DateTimeImmutable $day): array
+function morning_sources(DateTimeImmutable $day, array $notes): array
 {
     $today = $day->format('Y-m-d');
     $blocked = store_read('knowledge',[])['blocked'] ?? [];
@@ -59,27 +60,17 @@ function morning_sources(DateTimeImmutable $day): array
         $events = null;
         $warnings[] = '업무 일정을 불러오지 못했습니다.';
     }
-    try {
-        $config = store_read('notion-config',[]);
-        $parent = $config['parents']['work'] ?? '';
-        if (!$parent) throw new RuntimeException();
-        $api = fn($method,$path)=>notion_request($config['token'],$method,$path);
-        $pages = agent_note_index($api,$parent,$day,7);
-        $pages = array_filter($pages,fn($p)=>!isset($blocked['n-'.$p['id']]));
-        if (count($pages)>5) $warnings[] = '최근 업무노트 5건만 분석했습니다.';
-        foreach (array_slice($pages,0,5) as $page) {
-            $id = $page['id'];
-            $body = agent_note_text($api,$id);
-            if ($body==='') continue;
-            $rows[] = ['source'=>'notes','key'=>'n-'.$id,'title'=>text_cut($page['title'],200),
-                'text'=>text_cut($body,1600),'url'=>'https://www.notion.so/'.str_replace('-','',$id)];
-        }
-    } catch (Throwable $e) {
-        $warnings[] = '업무노트를 모두 불러오지 못했습니다.';
+    $noteInfo = ['weeks'=>$notes['weeks'],'count'=>0];
+    if (isset($notes['rows'])) {
+        $noteRows = morning_note_rows($notes,$rows,$warnings);
+        $noteInfo['count'] = count($noteRows);
+        $rows = array_merge($rows,$noteRows);
+    } else {
+        $warnings[] = '업무노트를 불러오지 못했습니다.';
     }
     $refs = [];
     foreach ($rows as $row) $refs['S'.(count($refs)+1)] = $row;
-    return compact('refs','events','counts','warnings');
+    return compact('refs','events','counts','warnings','noteInfo');
 }
 
 function morning_turn(array $data, string $model, string $text, string $date): array
@@ -119,6 +110,9 @@ function morning_generate(array $data, string $today): array
 {
     $settings = settings_get();
     $model = $settings['morningModel'] ?: $settings['models']['openai'];
+    if ($settings['morningNoteWeeks'] !== $data['noteInfo']['weeks']) {
+        throw new RuntimeException('Note period changed');
+    }
     $blocked = store_read('knowledge',[])['blocked'] ?? [];
     foreach ($data['refs'] as $ref) {
         if (isset($blocked[$ref['key'] ?? ''])) throw new RuntimeException();
@@ -130,6 +124,7 @@ function morning_complete(array $data, string $today, string $model, array $prof
 {
     $request = ['task'=>'아침 업무 브리핑','todayKST'=>$today,'outputFormat'=>'JSON','profile'=>$profile,
         'warnings'=>$data['warnings'],'records'=>[]];
+    if (isset($data['noteInfo'])) $request['noteInfo'] = $data['noteInfo'];
     foreach ($data['refs'] as $id=>$ref) {
         $request['records'][$id] = [AGENT_SOURCES[$ref['source']],$ref['title'],$ref['text']];
     }

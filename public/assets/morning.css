@@ -119,7 +119,9 @@
 #brief-model { grid-template-columns: minmax(0, 1fr); }
 #brief-model label { font-weight: 600; }
 #brief-model select { width: 100%; padding: 10px; margin: 10px 0 6px; }
+#brief-range { margin-bottom: 4px; font-weight: 600; color: var(--green); }
 #brief-current { margin-top: 5px; color: var(--green); font-weight: 600; }
+#brief-test { flex-shrink: 0; }
 .brief-sample {
   display: flex;
   gap: 12px;

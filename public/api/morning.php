@@ -23,10 +23,16 @@ try {
     $lock = fopen(DATA_DIR.'/locks/morning.lock','c');
     if (!$lock) throw new RuntimeException();
     if (!flock($lock,LOCK_EX|LOCK_NB)) json_out(['status'=>'busy']);
+    $weeks = settings_get()['morningNoteWeeks'];
+    $progress = store_read('morning-progress',[]);
+    if ($progress && ($progress['day']!==$today || $progress['weeks']!==$weeks || $progress['at']<time()-900)) {
+        $progress = [];
+        store_write('morning-progress',[]);
+    }
     $cache = store_read('morning-day',[]);
     if (($cache['day'] ?? '')!==$today) $cache = ['day'=>$today];
     $thread = $cache['thread'] ?? '';
-    if ($action!=='refresh') {
+    if (!$progress && $action!=='refresh') {
         if ($thread) {
             $turn = store_read('agent-history',[])[$thread]['turns'][0] ?? null;
             if (!$turn) json_out(['status'=>'deleted']);
@@ -52,7 +58,28 @@ try {
     if (!isset($turn)) {
         // Persist an attempt before external calls, even if PHP exits on a timeout.
         if (!$thread) store_write('morning-day',['day'=>$today,'status'=>'failed']);
-        $data = morning_sources($day);
+        $config = store_read('notion-config',[]);
+        $parent = $config['parents']['work'] ?? '';
+        try {
+            if (!$parent) throw new RuntimeException();
+            $api = fn($method,$path)=>notion_request($config['token'],$method,$path);
+            $cacheNotes = store_read('knowledge-notes',[]);
+            $notes = morning_note_batch($api,$parent,$day,$weeks,store_read('knowledge',[])['blocked'] ?? [],
+                ($cacheNotes['parent'] ?? '')===$parent ? $cacheNotes['rows'] : [],
+                ($progress['parent'] ?? '')===$parent ? $progress : []);
+        } catch (Throwable $e) {
+            $notes = ['weeks'=>$weeks];
+        }
+        if (!empty($notes['queue']) && (!store_read('morning-enabled',false) || $today!==date('Y-m-d'))) {
+            if ($progress) store_write('morning-progress',[]);
+            json_out(['status'=>'off']);
+        }
+        if (!empty($notes['queue'])) {
+            store_write('morning-progress',['at'=>time()]+$notes);
+            json_out(['status'=>'busy','remaining'=>count($notes['queue'])]);
+        }
+        if ($progress) store_write('morning-progress',[]);
+        $data = morning_sources($day,$notes);
         if (!$data['refs']) {
             $empty = ['day'=>$today,'status'=>'empty','warnings'=>$data['warnings']];
             if (!$thread) store_write('morning-day',$empty);
