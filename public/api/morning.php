@@ -46,7 +46,11 @@ try {
             json_out($empty);
         }
         if (!store_read('morning-enabled',false) || $today!==date('Y-m-d')) json_out(['status'=>'off']);
-        $turn = morning_generate($data,$today);
+        try {
+            $turn = morning_generate($data,$today);
+        } catch (JsonException|InvalidArgumentException|UnexpectedValueException $e) {
+            fail('브리핑 응답이 잘렸거나 형식이 올바르지 않습니다. 브리핑 모델을 확인하고 다시 생성하세요.',502);
+        }
         $thread = bin2hex(random_bytes(12));
         store_update('agent-history',function($threads) use ($thread,$turn) {
             $threads[$thread] = ['id'=>$thread,'turns'=>[$turn]];

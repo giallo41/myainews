@@ -116,3 +116,26 @@
   #morning-time:empty { display: none; }
   #morning.inactive:has(#morning-status:empty) { grid-template-columns: 1fr; }
 }
+#brief-model { grid-template-columns: minmax(0, 1fr); }
+#brief-model label { font-weight: 600; }
+#brief-model select { width: 100%; padding: 10px; margin: 10px 0 6px; }
+#brief-current { margin-top: 5px; color: var(--green); font-weight: 600; }
+.brief-sample {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+#brief-model a { font-size: 14px; justify-self: start; }
+#morning-used:not(:empty) { margin-top: 8px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  #settings #brief-model-result.error { color: #ffb5a7; }
+}
+@media (max-width: 540px) {
+  .settings-menu { display: grid; grid-template-columns: 1fr 1fr; }
+  .brief-sample { align-items: start; flex-direction: column; }
+  #brief-model .row { flex-wrap: wrap; }
+  #morning.inactive:has(#morning-status:empty) { grid-template-columns: 1fr; }
+}

@@ -95,6 +95,7 @@ function route() {
   }
   if (page === "stats") renderStats();
   if (page !== "settings") selectSettings("prefs");
+  else if (key === "morning") selectSettings("brief-model");
 }
 window.addEventListener("hashchange", () => {
   notice();
@@ -334,6 +335,12 @@ function selectSettings(id) {
     resultMessage(panel);
   }
   if (id !== "security") $("security").reset();
+  if (id === "brief-model") {
+    if (location.hash === "#settings") history.replaceState(null, "", "#settings/morning");
+    morning.loadModels();
+  } else if (state.logged && location.hash === "#settings/morning") {
+    history.replaceState(null, "", "#settings");
+  }
 }
 for (const tab of document.querySelectorAll(".settings-menu button")) {
   tab.onclick = () => selectSettings(tab.getAttribute("aria-controls"));

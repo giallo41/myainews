@@ -29,6 +29,7 @@ const morning = (() => {
     el("refresh").hidden = !enabled;
     el("refresh").textContent = result ? "↻ 다시 생성" : "지금 생성";
     el("toggle").hidden = el("thread").hidden = !result;
+    el("used").textContent = result ? "이 브리핑에 사용한 모델 · " + data.model : "";
     el("time").textContent = result ? data.date.slice(11) + " 기준" : "";
     $("morning").classList.toggle("inactive", !result);
     if (!result) {
@@ -138,7 +139,78 @@ const morning = (() => {
     if (confirm("최신 업무 자료로 브리핑을 생성할까요? 기존 대화는 유지됩니다. API 비용이 발생할 수 있습니다."))
       open("refresh");
   };
+  const picker = $("brief-select");
+  const modelMessage = (text, error = false) => resultMessage("brief-model", text, error);
+  const currentModel = (name) => {
+    $("brief-current").textContent = "현재 설정 · " + name;
+  };
+  let modelVersion = 0;
+  function modelBusy(busy) {
+    $("brief-reload").disabled = busy;
+    picker.disabled = busy || !picker.options.length;
+    $("brief-test").disabled = $("brief-save").disabled =
+      picker.disabled || !picker.selectedOptions.length || picker.selectedOptions[0].disabled;
+  }
+  async function loadModels(refresh = false) {
+    const token = ++modelVersion;
+    picker.replaceChildren();
+    $("brief-current").textContent = "";
+    modelBusy(true);
+    modelMessage("OpenAI 모델 목록을 불러오는 중…");
+    try {
+      const data = await api("morning-model.php" + (refresh ? "?refresh=1" : ""));
+      if (token !== modelVersion) return;
+      const {models, selected, fallback} = data;
+      currentModel(selected || fallback);
+      const inherit = new Option("요약용 OpenAI 모델 사용 · " + fallback, "");
+      inherit.disabled = !models.includes(fallback);
+      picker.add(inherit);
+      for (const id of models) picker.add(new Option(id, id));
+      const missing = !models.includes(selected || fallback);
+      if (missing) picker.selectedIndex = -1;
+      else picker.value = selected;
+      modelMessage(missing ? "현재 모델이 목록에 없습니다. 다른 모델을 선택하세요." : "", missing);
+    } catch (e) {
+      if (token === modelVersion) modelMessage(e.message, true);
+    } finally {
+      if (token === modelVersion) modelBusy(false);
+    }
+  }
+  async function applyModel(action) {
+    const token = ++modelVersion;
+    const testing = action === "test";
+    const model = picker.value;
+    modelBusy(true);
+    modelMessage(testing ? "예시 브리핑을 확인하는 중…" : "저장 중…");
+    try {
+      const data = await api("morning-model.php", {action, model});
+      if (token !== modelVersion) return;
+      if (testing) {
+        modelMessage(data.model + " 응답 확인 완료. 선택을 적용하려면 저장하세요.");
+      } else {
+        currentModel(data.model);
+        modelMessage("저장했습니다. 오늘 브리핑을 다시 시도하려면 대시보드에서 ‘지금 생성’ 또는 ‘다시 생성’을 누르세요.");
+      }
+    } catch (e) {
+      if (token === modelVersion) modelMessage(e.message, true);
+    } finally {
+      if (token === modelVersion) modelBusy(false);
+    }
+  }
+  picker.onchange = () => {
+    modelBusy(false);
+    modelMessage("");
+  };
+  $("brief-reload").onclick = () => loadModels(true);
+  $("brief-test").onclick = () => applyModel("test");
+  $("brief-model").onsubmit = (event) => {
+    event.preventDefault();
+    if (!$("brief-save").disabled) applyModel("save");
+  };
   function reset() {
+    modelVersion++;
+    picker.replaceChildren();
+    $("brief-current").textContent = "";
     clearTimeout(timer);
     version++;
     pending = false;
@@ -147,5 +219,5 @@ const morning = (() => {
     render({status:"off"});
     $("morning").hidden = true;
   }
-  return {open, reset, check() { if (checked !== period()) open(); }};
+  return {open, reset, loadModels, check() { if (checked !== period()) open(); }};
 })();
