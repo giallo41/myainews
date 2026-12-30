@@ -1,8 +1,11 @@
 #morning {
+  --morning-sky: linear-gradient(115deg, #fff9ed, #f5faf4 38%, #e4f4ee);
   margin-top: 14px;
   padding: 21px 26px 15px;
-  background: linear-gradient(transparent 40px, white 114px), linear-gradient(115deg, #fff9ed, #f5faf4 38%, #e4f4ee) top / 100% 114px no-repeat, white;
-  border-color: #d2e3db;
+  color: var(--ink);
+  background: linear-gradient(transparent 40px, var(--paper) 114px),
+    var(--morning-sky) top / 100% 114px no-repeat, var(--paper);
+  border-color: var(--line);
   overflow: hidden;
   font-size: 14px;
 }
@@ -60,7 +63,7 @@
 }
 #morning-focus li div { gap: 4px 9px; flex-wrap: wrap; }
 #morning-focus b { font-size: 15px; }
-#morning-focus span { color: #22604e; background: #edf6f1; padding: 1px 7px; font-size: 12px; border-radius: 5px; font-weight: 600; }
+#morning-focus span { color: var(--green); background: var(--tint); padding: 1px 7px; font-size: 12px; border-radius: 5px; font-weight: 600; }
 #morning-focus .late { color: #a33f31; background: #fff0ea; }
 #morning-counts { display: flex; text-align: center; margin: 11px 0 17px; border-radius: 11px; background: var(--soft); padding: 11px 0; }
 #morning-counts div { flex: 1; display: grid; }
@@ -80,12 +83,20 @@
 #morning #morning-config { color: var(--muted); }
 #morning-options { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 #morning-save { margin-top: 10px; }
-#morning.inactive, #morning.compact { padding-block: 14px; background: white; }
+#morning.inactive, #morning.compact { padding-block: 14px; background: var(--paper); }
 #morning.inactive .morning-heading svg { width: 29px; height: 24px; }
 #morning.inactive h2 { font-size: 16px; }
 #morning.inactive:has(#morning-status:empty) { display: grid; grid-template-columns: 1fr auto; align-items: center; }
 #morning.inactive .morning-actions { margin-top: 5px; }
 #morning-options { grid-column: 1/-1; }
+@media (prefers-color-scheme: dark) {
+  #morning { --morning-sky: linear-gradient(115deg, #302d22, #1d302a 38%, #1a3931); }
+  #morning-focus .late { background: #482b28; color: #ffb5a7; }
+  #morning-counts div:first-child b { color: #ff9e8c; }
+  #morning-follow { background: #362f20; color: #f6e3be; }
+  #morning-follow b { color: #ffd083; }
+  #morning-warning { color: #ffb894; }
+}
 @media (max-width: 760px) {
   #morning { padding: 16px; background-size: 100% 142px, 100% 142px; background-repeat: no-repeat; }
   .morning-heading { gap: 7px; }
@@ -98,4 +109,10 @@
   #morning-follow b { display: block; }
   #morning-thread { width: 100%; text-align: center; padding: 8px; background: var(--tint); border-radius: 8px; }
   #morning-counts small { font-size: 12px; }
+}
+@media (max-width: 440px) {
+  .morning-heading { display: grid; grid-template-columns: auto 1fr; gap: 0 7px; }
+  .morning-heading svg { grid-row: 1 / 3; }
+  #morning-time:empty { display: none; }
+  #morning.inactive:has(#morning-status:empty) { grid-template-columns: 1fr; }
 }
