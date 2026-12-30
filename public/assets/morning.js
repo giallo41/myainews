@@ -65,7 +65,7 @@ const morning = (() => {
     if (!data.focus.length) list.append(node("li", "추천할 업무가 없습니다."));
     const counts = el("counts");
     counts.replaceChildren();
-    for (const [key, title] of [["late","기한 경과"],["today","오늘 마감"],["open","전체 미완료"]]) {
+    for (const [key, title] of [["late","기한 경과"],["today","오늘 마감"],["week","이번 주 미완료"]]) {
       const part = node("div");
       part.append(node("b", data.counts?.[key] ?? "–"), node("small", title));
       counts.append(part);
@@ -106,7 +106,7 @@ const morning = (() => {
         timer = setTimeout(() => open(), 2500);
         return;
       }
-      if (result && data.thread === result.thread) {
+      if (result && data.thread === result.thread && data.counts?.week === result.counts?.week) {
         expand(!el("content").hidden);
         return;
       }
