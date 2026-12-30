@@ -1,6 +1,6 @@
 <?php
 require __DIR__.'/../public/api/_bootstrap.php';
-require __DIR__.'/../public/api/lib/agent.php';
+require __DIR__.'/../public/api/lib/morning.php';
 
 require_once __DIR__.'/../public/api/lib/work_notes.php';
 
@@ -8,6 +8,15 @@ function check_agent(bool $test,string $why): void {
     if (!$test) throw new Exception($why);
     echo "PASS $why\n";
 }
+$deadlines = array_map(fn($due)=>['due_date'=>$due],[
+    '2026-12-27','2026-12-28','2026-12-31','2027-01-03','2027-01-04',null,'',
+]);
+foreach (['2026-12-28'=>1,'2026-12-31'=>2,'2027-01-03'=>3] as $date=>$late) {
+    check_agent(morning_counts($deadlines,new DateTimeImmutable($date)) ===
+        ['late'=>$late,'today'=>1,'week'=>3],"Monday through Sunday across New Year on $date");
+}
+check_agent(morning_counts([['due_date'=>'2027-01-03'],[]],new DateTimeImmutable('2027-01-04')) ===
+    ['late'=>1,'today'=>0,'week'=>0],'weekly count resets on Monday without dropping past deadlines');
 $today=new DateTimeImmutable('2026-12-24');
 $mock=fn()=>['results'=>array_map(fn($d)=>['child_page'=>['title'=>$d],'id'=>$d],
     ['2026-11-24','2026-11-25 (수)','2026-12-24','2026-12-25','other'])];

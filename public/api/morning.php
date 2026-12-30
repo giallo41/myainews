@@ -30,6 +30,19 @@ try {
         if ($thread) {
             $turn = store_read('agent-history',[])[$thread]['turns'][0] ?? null;
             if (!$turn) json_out(['status'=>'deleted']);
+            // Backfill today's pre-upgrade snapshot without another model call or a history edit.
+            if (isset($turn['morning']['counts']['open']) && !isset($turn['morning']['counts']['week'])) {
+                try {
+                    if (!isset($cache['week'])) {
+                        $tasks = morning_open_tasks(store_read('knowledge',[])['blocked'] ?? []);
+                        $cache['week'] = morning_counts($tasks,$day)['week'];
+                        store_write('morning-day',$cache);
+                    }
+                    $turn['morning']['counts']['week'] = $cache['week'];
+                } catch (Throwable $e) {
+                    $turn['morning']['warnings'][] = '이번 주 미완료 건수를 불러오지 못했습니다.';
+                }
+            }
         } elseif (isset($cache['status'])) {
             json_out($cache);
         } elseif ((int)date('G')<5) {
