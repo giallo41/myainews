@@ -74,6 +74,9 @@ replace("assets/knowledge.js", 'a.href = url;', '''a.href = url.startsWith("http
       ? "api/sample.php?id=" + encodeURIComponent(url.split("/").pop())
       : url.includes("#/todo") ? "#todo" : url;''')
 replace("assets/knowledge.js", 'el("explain").textContent =', 'el("explain").textContent = "스테이징에서는 예시 연관어로 검색합니다."; const productionNotice =')
+replace("index.html", "예시 할 일 한 건으로 응답 형식을 확인합니다. 실제 업무 자료는 전송하지 않으며 API 비용이 발생할 수 있습니다.",
+        "스테이징은 예시 모델과 모의 응답을 사용합니다. 실제 API 연결이나 모델 권한은 검사하지 않습니다.")
+replace("assets/morning.js", "응답 확인 완료.", "모의 응답 확인 완료.")
 replace("assets/morning.js", "API 비용이 발생할 수 있습니다.", "스테이징에서는 예시 데이터만 사용합니다.")
 replace("index.html", "OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.",
         "사용해 모의 응답을 만듭니다. 결과는 스테이징 AI Agent 대화에만 저장됩니다.")

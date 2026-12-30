@@ -84,9 +84,15 @@ with tempfile.TemporaryDirectory() as folder:
         md_id = api("work-notes",action="send",date=day,key="c"*32)["page"]
         sample = client.open(base+"api/sample.php?id="+md_id).read().decode()
         assert "renderWorkMarkdown" in sample and "&lt;준비&gt;" in sample
+        assert "gpt-4.1" in api("morning-model")["models"]
+        assert api("morning-model",action="test",model="gpt-4.1")["model"] == "gpt-4.1"
+        assert not api("morning-model")["selected"]
+        api("morning-model",action="save",model="gpt-4.1")
+        assert api("morning-model")["selected"] == "gpt-4.1"
         brief = api("morning",action="open")
         if brief["status"] == "early":
             brief = api("morning",action="refresh")
+        assert brief["model"] == "gpt-4.1"
         assert brief["status"] == "ready" and len(brief["focus"]) == 3
         assert brief["counts"]["late"] >= 1 and brief["counts"]["today"] >= 2
         assert "아침 산책" not in str(brief) and "제품 검토 회의" in str(brief)
