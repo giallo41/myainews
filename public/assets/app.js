@@ -56,6 +56,7 @@ function loginView() {
   $("todo-editor").close();
   resetTodos();
   resetChats();
+  morning.reset();
   personalAgent.reset();
   knowledge.reset();
   selectSettings("prefs");
@@ -85,6 +86,7 @@ function route() {
     if (a.hash === "#" + page) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+  if (page === "home") morning.open();
   if (page === "knowledge") knowledge.open(key);
   if (page === "agent") {
     personalAgent.open();

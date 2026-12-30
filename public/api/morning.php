@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/_bootstrap.php';
+require_login();
+require_method('POST');
+require __DIR__.'/lib/morning.php';
+if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') fail('JSON required',415);
+$input = read_json_body();
+$action = $input['action'] ?? '';
+if (!in_array($action,['open','refresh','configure'],true)) fail('지원하지 않는 작업입니다.');
+try {
+    $day = new DateTimeImmutable('today');
+    $today = $day->format('Y-m-d');
+    $enabled = store_read('morning-enabled',false) === true;
+    if ($action==='configure') {
+        if (!is_bool($input['enabled'] ?? null)) fail('설정값을 확인하세요.');
+        $enabled = $input['enabled'];
+        store_write('morning-enabled',$enabled);
+    }
+    if (!$enabled) json_out(['status'=>'off']);
+    // Hold a dedicated lock only. Other dashboard requests and AI conversations stay usable.
+    ensure_dir(DATA_DIR.'/locks');
+    $lock = fopen(DATA_DIR.'/locks/morning.lock','c');
+    if (!$lock) throw new RuntimeException();
+    if (!flock($lock,LOCK_EX|LOCK_NB)) json_out(['status'=>'busy']);
+    $cache = store_read('morning-day',[]);
+    if (($cache['day'] ?? '')!==$today) $cache = ['day'=>$today];
+    $thread = $cache['thread'] ?? '';
+    if ($action!=='refresh') {
+        if ($thread) {
+            $turn = store_read('agent-history',[])[$thread]['turns'][0] ?? null;
+            if (!$turn) json_out(['status'=>'deleted']);
+        } elseif (isset($cache['status'])) {
+            json_out($cache);
+        } elseif ((int)date('G')<5) {
+            json_out(['status'=>'early']);
+        }
+    }
+    if (!isset($turn)) {
+        // Persist an attempt before external calls, even if PHP exits on a timeout.
+        if (!$thread) store_write('morning-day',['day'=>$today,'status'=>'failed']);
+        $data = morning_sources($day);
+        if (!$data['refs']) {
+            $empty = ['day'=>$today,'status'=>'empty','warnings'=>$data['warnings']];
+            if (!$thread) store_write('morning-day',$empty);
+            json_out($empty);
+        }
+        if (!store_read('morning-enabled',false) || $today!==date('Y-m-d')) json_out(['status'=>'off']);
+        $turn = morning_generate($data,$today);
+        $thread = bin2hex(random_bytes(12));
+        store_update('agent-history',function($threads) use ($thread,$turn) {
+            $threads[$thread] = ['id'=>$thread,'turns'=>[$turn]];
+            return $threads;
+        });
+        store_write('morning-day',['day'=>$today,'thread'=>$thread]);
+    }
+    json_out(['status'=>'ready','thread'=>$thread,'date'=>$turn['date'],'model'=>$turn['model']] + $turn['morning']);
+} catch (Throwable $e) {
+    fail('브리핑을 만들지 못했습니다. 연결과 OpenAI 모델 설정을 확인하세요.',502);
+}

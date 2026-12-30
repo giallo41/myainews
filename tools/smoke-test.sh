@@ -55,6 +55,11 @@ function http_request($method,$url,$headers,$body,$timeout) {
             $out=['terms'=>['후속','회의']];
         }
         if(isset($context['records']['S1']) && $context['records']['S1'][0]==='AI Memory') $out['answer']=$context['records']['S1'][2].' [S1]';
+        if (($context['task'] ?? '')==='아침 업무 브리핑') {
+            if (!$open || $payload['store']!==false || empty($context['records']) ||
+                !empty($context['previous']) || ($context['profile']['role'] ?? '')!=='담당자') return [400,''];
+            $out = ['summary'=>'아침 테스트','focus'=>[['source'=>'S999','title'=>'가짜'],['source'=>'S1','title'=>'준비','reason'=>'근거']]];
+        }
         $answer=json_encode($out);
         $result=$open ? ['output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>$answer]]]]]
             : ['candidates'=>[['content'=>['parts'=>[['text'=>$answer]]]]]];
@@ -111,6 +116,7 @@ check notion-protected notion.php '로그인이 필요' -d '{}'
 check notion-token 'notion.php?configure=1' 'Unauthorized' -d 'mock-notion'
 check workspace-protected workspace.php '로그인이 필요'
 check knowledge-protected knowledge.php '로그인이 필요' -d '{"action":"search"}'
+check morning-protected morning.php '로그인이 필요' -d '{"action":"open"}'
 check agent-protected agent.php '로그인이 필요' -d '{"action":"list"}'
 check chat-protected 'chat.php?provider=openai' '로그인이 필요' -d '{}'
 check desk-protected organizer.php '로그인이 필요'
@@ -231,6 +237,19 @@ check kb-derived knowledge.php '"total":0' -d '{"action":"search","auto":true,"q
 check kb-remove knowledge.php '"ok":true' -d "{\"action\":\"remove\",\"id\":\"m-$turn-0\"}"
 check kb-removed knowledge.php '"total":0' -d '{"action":"search","filter":"memory"}'
 check agent-clear agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$thread\"}"
+check morning-off morning.php '"status":"off"' -d '{"action":"open"}'
+check morning-enable morning.php '"status":' -d '{"action":"configure","enabled":true}'
+if [[ "$result" == *'"early"'* ]]; then
+  check morning-manual morning.php '아침 테스트' -d '{"action":"refresh"}'
+fi
+[[ "$result" == *'아침 테스트'* && "$result" != *'가짜'* ]]
+brief=$(printf '%s' "$result" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["thread"];')
+[[ -n "$brief" ]]
+check morning-cache morning.php "$brief" -d '{"action":"open"}'
+check morning-delete agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$brief\"}"
+check morning-no-replay morning.php '"deleted"' -d '{"action":"open"}'
+check morning-regenerate morning.php '아침 테스트' -d '{"action":"refresh"}'
+check morning-disable morning.php '"off"' -d '{"action":"configure","enabled":false}'
 check agent-task todos.php '승인한 업무'
 check worknote-empty work-notes.php '내용을 확인' -d '{"action":"add","key":"cccccccccccccccccccccccccccccccc","date":"2025-01-07","text":" "}'
 check worknote-replay work-notes.php '"key"' -d '{"action":"add","date":"2025-01-07","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","text":"첫 회의\n본문"}'
