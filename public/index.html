@@ -32,8 +32,8 @@
     <script src="assets/agent.js?v=26" defer></script>
     <link rel="stylesheet" href="assets/knowledge.css?v=26">
     <script src="assets/knowledge.js?v=26" defer></script>
-    <link rel="stylesheet" href="assets/morning.css?v=3">
-    <script src="assets/morning.js?v=3" defer></script>
+    <link rel="stylesheet" href="assets/morning.css?v=4">
+    <script src="assets/morning.js?v=4" defer></script>
     <script src="assets/desk.js?v=18" defer></script>
   </head>
   <body>
@@ -295,13 +295,13 @@
               <p id="morning-warning"></p>
             </div>
             <div class="morning-actions">
-              <button type="button" id="morning-config" aria-controls="morning-options" aria-expanded="false">브리핑 설정</button>
-              <a href="#settings/morning" id="morning-model-link">브리핑 모델 설정</a>
+              <button type="button" id="morning-config" aria-controls="morning-options" aria-expanded="false">자동 브리핑 설정</button>
+              <a href="#settings/morning" id="morning-model-link">모델·분석 기간</a>
               <button type="button" id="morning-refresh" hidden>다시 생성</button>
               <a id="morning-thread" hidden>근거 확인 · AI Agent와 대화 →</a>
             </div>
             <div id="morning-options" hidden>
-              <p id="morning-info">매일 한국 시간 오전 5시 이후 첫 방문에 미완료 To-do, 7일간의 업무 일정, 최근 7일 업무노트 최대 5건과 업무 프로필을 OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.</p>
+              <p id="morning-info">매일 한국 시간 오전 5시 이후 첫 방문에 미완료 To-do, 7일간의 업무 일정, 설정한 기간의 업무노트와 업무 프로필을 OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.</p>
               <p id="morning-used"></p>
               <button type="button" class="outline" id="morning-save">자동 브리핑 켜기</button>
             </div>
@@ -898,7 +898,7 @@
             모델·프롬프트
           </button>
           <button type="button" aria-controls="brief-model" aria-pressed="false">
-            브리핑 모델
+            브리핑 설정
           </button>
           <button
             type="button"
@@ -954,11 +954,17 @@
             <select id="brief-select" aria-describedby="brief-help" disabled></select>
             <p id="brief-help">저장하면 다음 브리핑부터 적용됩니다. 뉴스 요약과 채팅 모델은 그대로 유지됩니다.</p>
           </div>
+          <div>
+            <label for="brief-weeks">업무노트 분석 기간</label>
+            <select id="brief-weeks" aria-describedby="brief-range brief-notes-help" disabled></select>
+            <p id="brief-range" aria-live="polite"></p>
+            <p id="brief-notes-help">오늘을 포함해 선택한 기간의 Notion 업무노트를 읽습니다. 기간이 길수록 생성 시간과 API 비용이 늘 수 있습니다.</p>
+          </div>
           <div class="brief-sample">
             <button type="button" class="outline" id="brief-test" disabled>모델 테스트</button>
             <p>예시 할 일 한 건으로 응답 형식을 확인합니다. 실제 업무 자료는 전송하지 않으며 API 비용이 발생할 수 있습니다.</p>
           </div>
-          <button type="submit" class="primary" id="brief-save" disabled>브리핑 모델 저장</button>
+          <button type="submit" class="primary" id="brief-save" disabled>브리핑 설정 저장</button>
           <p id="brief-model-result" role="status"></p>
           <a href="#home">← 대시보드로 돌아가기</a>
         </form>

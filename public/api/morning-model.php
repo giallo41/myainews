@@ -9,6 +9,10 @@ if (!$listing) {
     require_method('POST');
     if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') fail('JSON required',415);
     $input = read_json_body();
+    if (array_key_exists('noteWeeks',$input) &&
+        (!is_int($input['noteWeeks']) || $input['noteWeeks']<1 || $input['noteWeeks']>MORNING_MAX_WEEKS)) {
+        fail('업무노트 분석 기간을 1~'.MORNING_MAX_WEEKS.'주 사이에서 선택하세요.',422);
+    }
     if (!in_array($input['action'] ?? null,['save','test'],true)) fail('지원하지 않는 작업입니다.',422);
 }
 if (!llm_configured()['openai']) fail('서버에 OpenAI API 키가 설정되지 않았습니다.',409);
@@ -22,7 +26,8 @@ if (!$models) fail('선택할 수 있는 OpenAI 모델이 없습니다.',409);
 $settings = settings_get();
 $fallback = $settings['models']['openai'];
 if ($listing) {
-    json_out(['models'=>$models,'fallback'=>$fallback,'selected'=>$settings['morningModel']]);
+    json_out(['models'=>$models,'fallback'=>$fallback,'selected'=>$settings['morningModel'],
+        'noteWeeks'=>$settings['morningNoteWeeks'],'maxWeeks'=>MORNING_MAX_WEEKS,'today'=>date('Y-m-d')]);
 }
 $selected = $input['model'] ?? null;
 $model = $selected === '' ? $fallback : $selected;
@@ -40,9 +45,11 @@ if ($input['action']==='test') {
     }
 } else {
     try {
-        store_update('settings',fn($saved)=>array_replace($saved,['morningModel'=>$selected]));
+        $changes = ['morningModel'=>$selected];
+        if (isset($input['noteWeeks'])) $changes['morningNoteWeeks'] = $input['noteWeeks'];
+        store_update('settings',fn($saved)=>array_replace($saved,$changes));
     } catch (Throwable $e) {
-        fail('브리핑 모델 설정을 저장하지 못했습니다.',500);
+        fail('브리핑 설정을 저장하지 못했습니다.',500);
     }
 }
 json_out(['model'=>$model]);

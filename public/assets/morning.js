@@ -24,13 +24,17 @@ const morning = (() => {
   function render(data) {
     enabled = data.status !== "off";
     result = data.status === "ready" ? data : null;
-    el("config").textContent = enabled ? "브리핑 설정" : "자동 브리핑 설정";
+    el("config").textContent = "자동 브리핑 설정";
     el("save").textContent = enabled ? "자동 브리핑 끄기" : "자동 브리핑 켜기";
     el("refresh").hidden = !enabled;
     el("refresh").textContent = result ? "↻ 다시 생성" : "지금 생성";
     el("toggle").hidden = el("thread").hidden = !result;
     el("used").textContent = result ? "이 브리핑에 사용한 모델 · " + data.model : "";
     el("time").textContent = result ? data.date.slice(11) + " 기준" : "";
+    if (result && data.noteInfo) {
+      const {weeks, count} = data.noteInfo;
+      el("time").textContent += " · 최근 " + weeks + "주 업무노트 " + count + "건 반영";
+    }
     $("morning").classList.toggle("inactive", !result);
     if (!result) {
       el("content").hidden = true;
@@ -103,7 +107,9 @@ const morning = (() => {
       if (token !== version) return;
       if (data.status === "busy") {
         checked = null;
-        timer = setTimeout(() => open(), 2500);
+        if (data.remaining)
+          el("status").textContent = "업무노트 확인 중 · " + data.remaining + "건 남음";
+        timer = setTimeout(() => open(), data.remaining ? 400 : 2500);
         return;
       }
       if (result && data.thread === result.thread && data.counts?.week === result.counts?.week) {
@@ -140,20 +146,34 @@ const morning = (() => {
       open("refresh");
   };
   const picker = $("brief-select");
+  const weeks = $("brief-weeks");
+  function showRange() {
+    const days = Number(weeks.value) * 7;
+    const today = weeks.dataset.today;
+    $("brief-range").textContent = dayPlus(today, 1 - days) + " ~ " + today + " · 한국 시간";
+  }
+  weeks.onchange = () => {
+    showRange();
+    modelMessage("");
+  };
   const modelMessage = (text, error = false) => resultMessage("brief-model", text, error);
-  const currentModel = (name) => {
-    $("brief-current").textContent = "현재 설정 · " + name;
+  const currentModel = (name, span) => {
+    $("brief-current").textContent = "현재 설정 · " + name + " · 최근 " + span + "주";
   };
   let modelVersion = 0;
   function modelBusy(busy) {
     $("brief-reload").disabled = busy;
+    weeks.disabled = busy || !weeks.options.length;
     picker.disabled = busy || !picker.options.length;
     $("brief-test").disabled = $("brief-save").disabled =
       picker.disabled || !picker.selectedOptions.length || picker.selectedOptions[0].disabled;
   }
   async function loadModels(refresh = false) {
     const token = ++modelVersion;
+    const pendingWeeks = refresh ? weeks.value : "";
     picker.replaceChildren();
+    weeks.replaceChildren();
+    $("brief-range").textContent = "";
     $("brief-current").textContent = "";
     modelBusy(true);
     modelMessage("OpenAI 모델 목록을 불러오는 중…");
@@ -161,7 +181,12 @@ const morning = (() => {
       const data = await api("morning-model.php" + (refresh ? "?refresh=1" : ""));
       if (token !== modelVersion) return;
       const {models, selected, fallback} = data;
-      currentModel(selected || fallback);
+      currentModel(selected || fallback, data.noteWeeks);
+      for (let i = 1; i <= data.maxWeeks; i++)
+        weeks.add(new Option("최근 " + i + "주 (" + i * 7 + "일)", String(i)));
+      weeks.dataset.today = data.today;
+      weeks.value = pendingWeeks || String(data.noteWeeks);
+      showRange();
       const inherit = new Option("요약용 OpenAI 모델 사용 · " + fallback, "");
       inherit.disabled = !models.includes(fallback);
       picker.add(inherit);
@@ -183,13 +208,15 @@ const morning = (() => {
     modelBusy(true);
     modelMessage(testing ? "예시 브리핑을 확인하는 중…" : "저장 중…");
     try {
-      const data = await api("morning-model.php", {action, model});
+      const body = {action, model};
+      if (!testing) body.noteWeeks = Number(weeks.value);
+      const data = await api("morning-model.php", body);
       if (token !== modelVersion) return;
       if (testing) {
         modelMessage(data.model + " 응답 확인 완료. 선택을 적용하려면 저장하세요.");
       } else {
-        currentModel(data.model);
-        modelMessage("저장했습니다. 오늘 브리핑을 다시 시도하려면 대시보드에서 ‘지금 생성’ 또는 ‘다시 생성’을 누르세요.");
+        currentModel(data.model, weeks.value);
+        modelMessage("저장했습니다. 오늘 브리핑에도 적용하려면 대시보드에서 ‘지금 생성’ 또는 ‘다시 생성’을 누르세요.");
       }
     } catch (e) {
       if (token === modelVersion) modelMessage(e.message, true);
@@ -210,6 +237,8 @@ const morning = (() => {
   function reset() {
     modelVersion++;
     picker.replaceChildren();
+    weeks.replaceChildren();
+    $("brief-range").textContent = "";
     $("brief-current").textContent = "";
     clearTimeout(timer);
     version++;
