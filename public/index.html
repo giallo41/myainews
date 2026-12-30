@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="N's Agent">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=27" defer></script>
+    <script src="assets/app.js?v=28" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=29">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
@@ -32,8 +32,8 @@
     <script src="assets/agent.js?v=26" defer></script>
     <link rel="stylesheet" href="assets/knowledge.css?v=26">
     <script src="assets/knowledge.js?v=26" defer></script>
-    <link rel="stylesheet" href="assets/morning.css?v=2">
-    <script src="assets/morning.js?v=1" defer></script>
+    <link rel="stylesheet" href="assets/morning.css?v=3">
+    <script src="assets/morning.js?v=2" defer></script>
     <script src="assets/desk.js?v=18" defer></script>
   </head>
   <body>
@@ -296,11 +296,13 @@
             </div>
             <div class="morning-actions">
               <button type="button" id="morning-config" aria-controls="morning-options" aria-expanded="false">브리핑 설정</button>
+              <a href="#settings/morning" id="morning-model-link">브리핑 모델 설정</a>
               <button type="button" id="morning-refresh" hidden>다시 생성</button>
               <a id="morning-thread" hidden>근거 확인 · AI Agent와 대화 →</a>
             </div>
             <div id="morning-options" hidden>
               <p id="morning-info">매일 한국 시간 오전 5시 이후 첫 방문에 미완료 To-do, 7일간의 업무 일정, 최근 7일 업무노트 최대 5건과 업무 프로필을 OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.</p>
+              <p id="morning-used"></p>
               <button type="button" class="outline" id="morning-save">자동 브리핑 켜기</button>
             </div>
           </section>
@@ -895,6 +897,9 @@
           <button type="button" aria-controls="prefs" aria-pressed="true">
             모델·프롬프트
           </button>
+          <button type="button" aria-controls="brief-model" aria-pressed="false">
+            브리핑 모델
+          </button>
           <button
             type="button"
             aria-controls="connections"
@@ -935,6 +940,27 @@
             요약은 30일, 제목·링크·키워드는 2년간 보관합니다. 원문은 서버에
             저장하지 않습니다.
           </p>
+        </form>
+        <form class="card narrow" id="brief-model" hidden>
+          <div>
+            <h2>Noah's Morning Brief</h2>
+            <p id="brief-current"></p>
+          </div>
+          <div>
+            <div class="row">
+              <label for="brief-select">브리핑용 OpenAI 모델</label>
+              <button type="button" id="brief-reload" class="outline">목록 새로고침</button>
+            </div>
+            <select id="brief-select" aria-describedby="brief-help" disabled></select>
+            <p id="brief-help">저장하면 다음 브리핑부터 적용됩니다. 뉴스 요약과 채팅 모델은 그대로 유지됩니다.</p>
+          </div>
+          <div class="brief-sample">
+            <button type="button" class="outline" id="brief-test" disabled>모델 테스트</button>
+            <p>예시 할 일 한 건으로 응답 형식을 확인합니다. 실제 업무 자료는 전송하지 않으며 API 비용이 발생할 수 있습니다.</p>
+          </div>
+          <button type="submit" class="primary" id="brief-save" disabled>브리핑 모델 저장</button>
+          <p id="brief-model-result" role="status"></p>
+          <a href="#home">← 대시보드로 돌아가기</a>
         </form>
         <form class="card narrow" id="connections" hidden>
           <h2>외부 연결</h2>
