@@ -236,6 +236,7 @@ $("refresh").onclick = async () => {
     }
     desk.today = org.today;
     showHomeSettings(org.home);
+    morning.open();
     desk.rows = org.items;
     if (!desk.noteDirty && !desk.noteBusy) loadNote();
     showArchive(archive);
@@ -257,7 +258,10 @@ function checkDate() {
     return;
   const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   if (day !== desk.today) $("refresh").click();
-  else if (Date.now() - desk.lastRefresh > 600000) refreshFeeds();
+  else {
+    morning.check();
+    if (Date.now() - desk.lastRefresh > 600000) refreshFeeds();
+  }
 }
 setInterval(checkDate, 60000);
 document.addEventListener("visibilitychange", checkDate);
