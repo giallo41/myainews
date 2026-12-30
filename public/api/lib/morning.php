@@ -2,6 +2,28 @@
 declare(strict_types=1);
 require_once __DIR__.'/agent.php';
 
+function morning_open_tasks(array $blocked): array
+{
+    $tasks = todo_call(store_read('ast-todo-token',[])['token'] ?? '', 'GET');
+    return array_filter($tasks,fn($t)=>empty($t['done']) && !isset($blocked['t-'.$t['id']]));
+}
+
+function morning_counts(array $openTasks, DateTimeImmutable $day): array
+{
+    $today = $day->format('Y-m-d');
+    $monday = $day->modify('monday this week')->format('Y-m-d');
+    $sunday = $day->modify('sunday this week')->format('Y-m-d');
+    $counts = ['late'=>0,'today'=>0,'week'=>0];
+    foreach ($openTasks as $task) {
+        $due = $task['due_date'] ?? '';
+        if ($due === '') continue;
+        if ($due < $today) $counts['late']++;
+        if ($due === $today) $counts['today']++;
+        if ($monday <= $due && $due <= $sunday) $counts['week']++;
+    }
+    return $counts;
+}
+
 // Keep automatic reads independent of the selections being reviewed in AI Agent.
 function morning_sources(DateTimeImmutable $day): array
 {
@@ -10,14 +32,8 @@ function morning_sources(DateTimeImmutable $day): array
     $warnings = $rows = $events = [];
     $counts = null;
     try {
-        $tasks = todo_call(store_read('ast-todo-token',[])['token'] ?? '', 'GET');
-        $tasks = array_filter($tasks,fn($t)=>empty($t['done']) && !isset($blocked['t-'.$t['id']]));
-        $counts = ['open'=>count($tasks),'late'=>0,'today'=>0];
-        foreach ($tasks as $t) {
-            if (empty($t['due_date'])) continue;
-            if ($t['due_date'] < $today) $counts['late']++;
-            if ($t['due_date'] === $today) $counts['today']++;
-        }
+        $tasks = morning_open_tasks($blocked);
+        $counts = morning_counts($tasks,$day);
         $rank = fn($t)=>[$t['due_date'] ?? '9999', $t['due_time'] ?? '24:00', -($t['priority'] ?? 0)];
         usort($tasks,fn($a,$b)=>$rank($a)<=>$rank($b));
         if (count($tasks)>60) $warnings[] = '마감순으로 할 일 60건만 분석했습니다.';

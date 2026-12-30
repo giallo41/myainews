@@ -250,6 +250,14 @@ check morning-model-test morning-model.php '"model":"gpt-test"' -d '{"action":"t
 check morning-model-unchanged morning-model.php '"selected":""'
 [[ ! -f public/data/morning-day.php ]]
 check morning-off morning.php '"status":"off"' -d '{"action":"open"}'
+php -r '
+require "public/api/_bootstrap.php";
+$items=store_read("mock-ast",[]);
+foreach (["today","today","sunday this week","monday next week"] as $i=>$due) {
+    $id="week".$i;
+    $items[$id]=["id"=>$id,"title"=>"이번 주 점검","done"=>$i===1,"due_date"=>date("Y-m-d",strtotime($due))];
+}
+store_write("mock-ast",$items);'
 check morning-enable morning.php '"status":' -d '{"action":"configure","enabled":true}'
 if [[ "$result" == *'"early"'* ]]; then
   check morning-manual morning.php '아침 테스트' -d '{"action":"refresh"}'
@@ -262,6 +270,18 @@ check morning-model-save morning-model.php '"model":"gpt-test"' -d '{"action":"s
 check morning-model-persist morning-model.php '"selected":"gpt-test"'
 check morning-summary-unchanged settings.php '"openai":"gpt-4o-mini"'
 check morning-cache morning.php "$brief" -d '{"action":"open"}'
+[[ "$result" == *'"week":2'* ]]
+# A pre-upgrade briefing must not display the old all-time count as this week's count.
+php -r '
+require "public/api/_bootstrap.php";
+$id=store_read("morning-day")["thread"];
+$history=store_read("agent-history");
+$counts=&$history[$id]["turns"][0]["morning"]["counts"];
+unset($counts["week"]);
+$counts["open"]=99;
+store_write("agent-history",$history);'
+check morning-week-upgrade morning.php '"week":2' -d '{"action":"open"}'
+[[ "$result" == *"$brief"* ]]
 check morning-delete agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$brief\"}"
 check morning-no-replay morning.php '"deleted"' -d '{"action":"open"}'
 check morning-model-switch morning-model.php '"model":"gpt-unavailable"' -d '{"action":"save","model":"gpt-unavailable"}'
