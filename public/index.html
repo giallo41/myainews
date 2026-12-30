@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="N's Agent">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=26" defer></script>
+    <script src="assets/app.js?v=27" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=29">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
@@ -32,7 +32,9 @@
     <script src="assets/agent.js?v=26" defer></script>
     <link rel="stylesheet" href="assets/knowledge.css?v=26">
     <script src="assets/knowledge.js?v=26" defer></script>
-    <script src="assets/desk.js?v=17" defer></script>
+    <link rel="stylesheet" href="assets/morning.css?v=2">
+    <script src="assets/morning.js?v=1" defer></script>
+    <script src="assets/desk.js?v=18" defer></script>
   </head>
   <body>
     <header>
@@ -258,6 +260,50 @@
               <button class="outline" type="button" id="refresh">↻ 새로고침</button>
             </div>
           </div>
+          <section class="card" id="morning" hidden aria-labelledby="morning-title">
+            <div class="morning-top">
+              <div class="morning-heading">
+                <svg viewBox="0 0 48 36" width="44" height="33" aria-hidden="true" fill="none" stroke-linecap="round">
+                  <path d="M11 24a13 13 0 0 1 26 0" fill="#f2bd66"/>
+                  <path d="M24 2v4M9 8l3 3M39 8l-3 3M3 17l4 1M45 17l-4 1" stroke="#c78935" stroke-width="2.3"/>
+                  <path d="M2 24h44M9 29h30M17 34h14" stroke="currentColor" stroke-width="2.3"/>
+                </svg>
+                <h2 id="morning-title">Noah's Morning Brief</h2>
+                <small id="morning-time"></small>
+              </div>
+              <button type="button" id="morning-toggle" aria-expanded="true" aria-controls="morning-content" hidden>접기</button>
+            </div>
+            <p id="morning-status" role="status"></p>
+            <div id="morning-content" hidden>
+              <p id="morning-lead"></p>
+              <div class="morning-columns">
+                <div>
+                  <h3>먼저 할 일</h3>
+                  <ol id="morning-focus"></ol>
+                </div>
+                <div>
+                  <div class="row">
+                    <h3>할 일 현황</h3>
+                    <a href="#todo">To-do 전체 →</a>
+                  </div>
+                  <div id="morning-counts"></div>
+                  <h3>오늘의 업무 일정</h3>
+                  <div id="morning-events"></div>
+                </div>
+              </div>
+              <p id="morning-follow"></p>
+              <p id="morning-warning"></p>
+            </div>
+            <div class="morning-actions">
+              <button type="button" id="morning-config" aria-controls="morning-options" aria-expanded="false">브리핑 설정</button>
+              <button type="button" id="morning-refresh" hidden>다시 생성</button>
+              <a id="morning-thread" hidden>근거 확인 · AI Agent와 대화 →</a>
+            </div>
+            <div id="morning-options" hidden>
+              <p id="morning-info">매일 한국 시간 오전 5시 이후 첫 방문에 미완료 To-do, 7일간의 업무 일정, 최근 7일 업무노트 최대 5건과 업무 프로필을 OpenAI에 전송합니다. API 비용이 발생하며 결과는 AI Agent 대화에 저장됩니다.</p>
+              <button type="button" class="outline" id="morning-save">자동 브리핑 켜기</button>
+            </div>
+          </section>
           <section class="card panel scripture memory-card" aria-labelledby="memory-title">
             <div class="row">
               <h2 id="memory-title" data-icon="sun">오늘의 암송 말씀</h2>

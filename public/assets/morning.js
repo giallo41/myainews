@@ -1,0 +1,151 @@
+"use strict";
+const morning = (() => {
+  const el = (id) => $("morning-" + id);
+  let enabled = false, pending = false, version = 0, timer, checked, result;
+
+  const foldKey = "morning.fold." + location.pathname;
+  function folded(thread) {
+    try { return sessionStorage.getItem(foldKey) === thread; }
+    catch { return false; }
+  }
+  function expand(value) {
+    el("toggle").setAttribute("aria-expanded", String(value));
+    el("toggle").textContent = value ? "접기" : "펼치기";
+    el("content").hidden = !value;
+    $("morning").classList.toggle("compact", !value);
+    if (result && !value)
+      el("status").textContent = result.focus.map((f) => f.title).join("  ·  ") || result.summary;
+    else el("status").textContent = "";
+  }
+  function options(show) {
+    el("options").hidden = !show;
+    el("config").setAttribute("aria-expanded", String(show));
+  }
+  function render(data) {
+    enabled = data.status !== "off";
+    result = data.status === "ready" ? data : null;
+    el("config").textContent = enabled ? "브리핑 설정" : "자동 브리핑 설정";
+    el("save").textContent = enabled ? "자동 브리핑 끄기" : "자동 브리핑 켜기";
+    el("refresh").hidden = !enabled;
+    el("refresh").textContent = result ? "↻ 다시 생성" : "지금 생성";
+    el("toggle").hidden = el("thread").hidden = !result;
+    el("time").textContent = result ? data.date.slice(11) + " 기준" : "";
+    $("morning").classList.toggle("inactive", !result);
+    if (!result) {
+      el("content").hidden = true;
+      el("thread").removeAttribute("href");
+      for (const part of ["lead", "focus", "counts", "events", "follow", "warning"])
+        el(part).replaceChildren();
+      el("status").textContent = {
+        off: "",
+        early: "오전 5시부터 자동으로 생성합니다.",
+        deleted: "오늘의 브리핑 대화가 삭제되었습니다.",
+        empty: ["분석할 자료가 없습니다.", ...(data.warnings || [])].join(" "),
+        failed: "생성에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+      }[data.status];
+      return;
+    }
+    el("thread").href = "#agent/" + data.thread;
+    el("lead").textContent = data.summary;
+    const list = el("focus");
+    list.replaceChildren();
+    for (const f of data.focus) {
+      const li = node("li");
+      const line = node("div");
+      line.append(node("b", f.title));
+      if (f.due) {
+        const today = data.date.slice(0, 10);
+        const label = f.due < today ? "기한 경과" : f.due === today ? "오늘" : f.due.slice(5).replace("-", "/");
+        line.append(node("span", label + (f.time && f.due >= today ? " " + f.time : ""), f.due < today ? "late" : ""));
+      }
+      li.append(line, node("p", f.reason));
+      list.append(li);
+    }
+    if (!data.focus.length) list.append(node("li", "추천할 업무가 없습니다."));
+    const counts = el("counts");
+    counts.replaceChildren();
+    for (const [key, title] of [["late","기한 경과"],["today","오늘 마감"],["open","전체 미완료"]]) {
+      const part = node("div");
+      part.append(node("b", data.counts?.[key] ?? "–"), node("small", title));
+      counts.append(part);
+    }
+    const events = el("events");
+    events.replaceChildren();
+    for (const event of data.events || []) {
+      const row = node("p");
+      row.append(node("b", event.time || "종일"), node("span", event.title));
+      events.append(row);
+    }
+    if (!events.childElementCount)
+      events.textContent = data.events ? "오늘은 등록된 업무 일정이 없습니다." : "일정 확인 불가";
+    el("follow").hidden = !data.follow;
+    el("follow").replaceChildren(node("b", "확인할 사항"), document.createTextNode(data.follow));
+    el("warning").textContent = data.warnings.join(" ");
+    expand(!folded(data.thread));
+  }
+  function period() {
+    const now = new Date(Date.now() + 9 * 3600000);
+    return now.toISOString().slice(0, 10) + (now.getUTCHours() < 5 ? "-early" : "");
+  }
+  async function open(action = "open") {
+    if (!state.logged || document.hidden || $("home").hidden || pending) return;
+    clearTimeout(timer);
+    const token = ++version;
+    if (checked?.slice(0,10) !== period().slice(0,10)) render({status:"off"});
+    checked = period();
+    pending = true;
+    $("morning").hidden = false;
+    el("save").disabled = el("refresh").disabled = el("toggle").disabled = true;
+    el("status").textContent = "오늘의 업무를 확인하고 있습니다…";
+    try {
+      const data = await api("morning.php", {action, enabled: !enabled});
+      if (token !== version) return;
+      if (data.status === "busy") {
+        checked = null;
+        timer = setTimeout(() => open(), 2500);
+        return;
+      }
+      if (result && data.thread === result.thread) {
+        expand(!el("content").hidden);
+        return;
+      }
+      render(data);
+    } catch (e) {
+      if (token === version) {
+        if (!result && !enabled && action === "configure") render({status:"failed"});
+        el("status").textContent = e.message;
+      }
+    } finally {
+      if (token === version) {
+        pending = false;
+        el("save").disabled = el("refresh").disabled = el("toggle").disabled = false;
+      }
+    }
+  }
+  el("toggle").onclick = () => {
+    expand(el("content").hidden);
+    try {
+      if (el("content").hidden) sessionStorage.setItem(foldKey, result.thread);
+      else sessionStorage.removeItem(foldKey);
+    } catch { /* Folding still works when storage is unavailable. */ }
+  };
+  el("config").onclick = () => options(el("options").hidden);
+  el("save").onclick = () => {
+    options(false);
+    open("configure");
+  };
+  el("refresh").onclick = () => {
+    if (confirm("최신 업무 자료로 브리핑을 생성할까요? 기존 대화는 유지됩니다. API 비용이 발생할 수 있습니다."))
+      open("refresh");
+  };
+  function reset() {
+    clearTimeout(timer);
+    version++;
+    pending = false;
+    checked = null;
+    options(false);
+    render({status:"off"});
+    $("morning").hidden = true;
+  }
+  return {open, reset, check() { if (checked !== period()) open(); }};
+})();
