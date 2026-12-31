@@ -8,16 +8,24 @@ function check_agent(bool $test,string $why): void {
     if (!$test) throw new Exception($why);
     echo "PASS $why\n";
 }
-$deadlines = array_map(fn($due)=>['due_date'=>$due],[
+$deadlines = array_map(fn($due)=>['due_date'=>$due,'title'=>'점검'],[
     '2026-12-27','2026-12-28','2026-12-31','2027-01-03','2027-01-04',null,'',
 ]);
 foreach (['2026-12-28'=>1,'2026-12-31'=>2,'2027-01-03'=>3] as $date=>$late) {
-    check_agent(morning_counts($deadlines,new DateTimeImmutable($date)) ===
+    $status = morning_task_status($deadlines,new DateTimeImmutable($date));
+    check_agent(array_column($status['overdue'],'due')===array_slice(array_column($deadlines,'due_date'),0,$late),
+        "overdue list excludes today, future and undated tasks on $date");
+    check_agent($status['counts'] ===
         ['late'=>$late,'today'=>1,'week'=>3],"Monday through Sunday across New Year on $date");
 }
-check_agent(morning_counts([['due_date'=>'2027-01-03'],[]],new DateTimeImmutable('2027-01-04')) ===
+check_agent(morning_task_status([['due_date'=>'2027-01-03','title'=>'점검'],[]],new DateTimeImmutable('2027-01-04'))['counts'] ===
     ['late'=>1,'today'=>0,'week'=>0],'weekly count resets on Monday without dropping past deadlines');
 $today=new DateTimeImmutable('2026-12-24');
+$many = array_fill(0,65,['due_date'=>'2026-12-23','title'=>'이전 할 일','memo'=>'상세 메모']);
+$status = morning_task_status($many,$today);
+check_agent($status['counts']['late']===65 && count($status['overdue'])===65 &&
+    $status['overdue'][64]===['due'=>'2026-12-23','title'=>'이전 할 일'],'overdue list exceeds AI limit without memos');
+check_agent(morning_task_status([],$today)['overdue']===[],'empty overdue list');
 $mock=fn()=>['results'=>array_map(fn($d)=>['child_page'=>['title'=>$d],'id'=>$d],
     ['2026-11-24','2026-11-25 (수)','2026-12-24','2026-12-25','other'])];
 check_agent(count(agent_note_index($mock,'work',$today))===2,'30 Korean calendar days inclusive');

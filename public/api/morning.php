@@ -36,17 +36,14 @@ try {
         if ($thread) {
             $turn = store_read('agent-history',[])[$thread]['turns'][0] ?? null;
             if (!$turn) json_out(['status'=>'deleted']);
-            // Backfill today's pre-upgrade snapshot without another model call or a history edit.
-            if (isset($turn['morning']['counts']['open']) && !isset($turn['morning']['counts']['week'])) {
+            // Backfill the list and counts together for briefs created before the upgrade.
+            if (!isset($cache['tasks']) && isset($turn['morning']['counts'])) {
                 try {
-                    if (!isset($cache['week'])) {
-                        $tasks = morning_open_tasks(store_read('knowledge',[])['blocked'] ?? []);
-                        $cache['week'] = morning_counts($tasks,$day)['week'];
-                        store_write('morning-day',$cache);
-                    }
-                    $turn['morning']['counts']['week'] = $cache['week'];
+                    $tasks = morning_open_tasks(store_read('knowledge',[])['blocked'] ?? []);
+                    $cache['tasks'] = morning_task_status($tasks,$day);
+                    store_write('morning-day',$cache);
                 } catch (Throwable $e) {
-                    $turn['morning']['warnings'][] = '이번 주 미완료 건수를 불러오지 못했습니다.';
+                    $turn['morning']['warnings'][] = '기한이 지난 할 일 목록을 불러오지 못했습니다.';
                 }
             }
         } elseif (isset($cache['status'])) {
@@ -86,6 +83,9 @@ try {
             json_out($empty);
         }
         if (!store_read('morning-enabled',false) || $today!==date('Y-m-d')) json_out(['status'=>'off']);
+        // The full overdue list belongs only in the daily cache.
+        $taskStatus = ['counts'=>$data['counts'],'overdue'=>$data['overdue']];
+        unset($data['overdue']);
         try {
             $turn = morning_generate($data,$today);
         } catch (JsonException|InvalidArgumentException|UnexpectedValueException $e) {
@@ -96,9 +96,10 @@ try {
             $threads[$thread] = ['id'=>$thread,'turns'=>[$turn]];
             return $threads;
         });
-        store_write('morning-day',['day'=>$today,'thread'=>$thread]);
+        $cache = ['day'=>$today,'thread'=>$thread,'tasks'=>$taskStatus];
+        store_write('morning-day',$cache);
     }
-    json_out(['status'=>'ready','thread'=>$thread,'date'=>$turn['date'],'model'=>$turn['model']] + $turn['morning']);
+    json_out(['status'=>'ready','thread'=>$thread,'date'=>$turn['date'],'model'=>$turn['model']] + ($cache['tasks'] ?? []) + $turn['morning']);
 } catch (Throwable $e) {
     fail('브리핑을 만들지 못했습니다. 연결과 OpenAI 모델 설정을 확인하세요.',502);
 }

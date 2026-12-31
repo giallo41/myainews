@@ -21,6 +21,32 @@ const morning = (() => {
     el("options").hidden = !show;
     el("config").setAttribute("aria-expanded", String(show));
   }
+  function renderOverdue(tasks, year) {
+    const list = el("overdue-list");
+    if (!list) return; // A tab opened during deployment can still have the old HTML.
+    const more = el("overdue-more");
+    const limit = 3;
+    list.replaceChildren();
+    el("overdue").hidden = !tasks?.length;
+    more.onclick = null;
+    if (!tasks?.length) return;
+    for (const { due, title } of tasks) {
+      const item = node("li");
+      const date = node("time", (due.startsWith(year) ? due.slice(5) : due).replaceAll("-", "/"));
+      date.dateTime = due;
+      item.append(date, node("span", title));
+      list.append(item);
+    }
+    more.hidden = tasks.length <= limit;
+    if (more.hidden) return;
+    function showAll(expanded) {
+      more.setAttribute("aria-expanded", String(expanded));
+      more.textContent = expanded ? "목록 접기" : "나머지 " + (tasks.length - limit) + "건 보기";
+      for (let i = limit; i < list.children.length; i++) list.children[i].hidden = !expanded;
+    }
+    showAll(false);
+    more.onclick = () => showAll(more.getAttribute("aria-expanded") !== "true");
+  }
   function render(data) {
     enabled = data.status !== "off";
     result = data.status === "ready" ? data : null;
@@ -36,6 +62,7 @@ const morning = (() => {
       el("time").textContent += " · 최근 " + weeks + "주 업무노트 " + count + "건 반영";
     }
     $("morning").classList.toggle("inactive", !result);
+    renderOverdue(result?.overdue, result?.date.slice(0, 4));
     if (!result) {
       el("content").hidden = true;
       el("thread").removeAttribute("href");
@@ -126,7 +153,8 @@ const morning = (() => {
         timer = setTimeout(() => open(), data.remaining ? 400 : 2500);
         return;
       }
-      if (result && data.thread === result.thread && data.counts?.week === result.counts?.week) {
+      if (result && data.thread === result.thread && data.counts?.week === result.counts?.week &&
+          Boolean(data.overdue) === Boolean(result.overdue)) {
         expand(!el("content").hidden);
         return;
       }
