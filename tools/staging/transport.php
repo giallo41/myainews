@@ -82,6 +82,19 @@ function staging_seed(): void
 
 function staging_morning(): void
 {
+    if (!store_exists('stage-overdue-seed')) {
+        store_update('stage-overdue-seed',function($ready) {
+            if ($ready) return $ready;
+            store_update('stage-tasks',function($tasks) {
+                foreach ([8=>'파트너사 계약 조건 확인',4=>'분기별 비용 내역 검토',2=>'디자인팀에 수정 요청 전달'] as $days=>$title) {
+                    $id = 'overdue'.$days;
+                    $tasks[$id] ??= compact('id','title') + ['done'=>false,'priority'=>2,'due_date'=>date('Y-m-d',strtotime("-$days days"))];
+                }
+                return $tasks;
+            });
+            return true;
+        });
+    }
     if (!store_exists('stage-morning-seed')) {
         store_update('stage-morning-seed',function($ready) {
             if ($ready) return $ready;
@@ -140,6 +153,9 @@ function staging_reply(array $request): string
         $focus = [];
         $follow = null;
         $reasons = [
+            '파트너사 계약 조건 확인'=>'계약 조건 중 아직 합의하지 않은 조항을 정리하세요.',
+            '분기별 비용 내역 검토'=>'예산과 실제 지출의 차이를 확인하세요.',
+            '디자인팀에 수정 요청 전달'=>'제품 검토 회의 전에 수정할 항목을 공유하세요.',
             '고객사에 견적 수정본 보내기'=>'기한이 지난 건입니다. 발송 여부를 확인하고 고객사에 회신하세요.',
             '모바일 화면 비교 자료 준비'=>'10시 30분 제품 검토 회의에서 변경 전후 화면을 비교할 수 있게 정리하세요.',
             '사용자 의견 요약 공유'=>'내일 회의에서 결정할 항목을 추려 팀에 먼저 공유하세요.',

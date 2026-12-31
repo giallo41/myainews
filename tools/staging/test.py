@@ -102,7 +102,10 @@ with tempfile.TemporaryDirectory() as folder:
             brief = api("morning",action="refresh")
         assert brief["model"] == "gpt-4.1"
         assert brief["status"] == "ready" and len(brief["focus"]) == 3
-        assert brief["counts"]["late"] >= 1 and brief["counts"]["today"] >= 2
+        assert len(brief["overdue"]) == brief["counts"]["late"] == 4 and brief["counts"]["today"] >= 2
+        due_dates = [item["due"] for item in brief["overdue"]]
+        assert due_dates == sorted(due_dates) and all(d < day for d in due_dates)
+        assert api("morning",action="open")["overdue"] == brief["overdue"]
         assert "아침 산책" not in str(brief) and "제품 검토 회의" in str(brief)
         assert api("morning",action="open")["thread"] == brief["thread"]
         turn = api("agent",action="read",id=brief["thread"])["turns"][0]
