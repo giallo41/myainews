@@ -85,7 +85,10 @@ function kb_excerpt(array $row,int $offset): string
 function kb_search(array $input): array
 {
     $db = store_read('knowledge',[]);
-    $history = store_read('agent-history',[]);
+    $rag = ($input['rag'] ?? false)===true;
+    $settings = rag_settings();
+    $day = new DateTimeImmutable('today');
+    $history = $rag ? [] : store_read('agent-history',[]);
     $auto = ($input['auto'] ?? false)===true;
     $filter = kb_string($input['filter'] ?? '',20);
     $query = kb_string($input['query'] ?? '',300);
@@ -94,12 +97,15 @@ function kb_search(array $input): array
     $counts = array_fill_keys(array_keys(KB_SOURCES),0);
     $rows = [];
     foreach (kb_documents($db,$history) as $id=>$row) {
+        if ($rag && !rag_allowed($row,$settings,$day)) continue;
+        if ($rag && isset($db['blocked'][$id])) continue;
         $counts[$row['source']]++;
         $blocked = isset($db['blocked'][$id]) || !empty($row['private']) || !empty($row['restricted']);
         if ($only && $only!==$id) continue;
         if ($filter && $filter!==$row['source'] && !($filter==='blocked' && $blocked)) continue;
         if ($auto && ($blocked || isset($omit[$id]) || ($input['thread'] ?? '')===($row['thread'] ?? null))) continue;
-        if ($auto && !$query && $row['source']!=='memory') continue;
+        if (!$rag && $auto && in_array($row['source'],['news','work'],true)) continue;
+        if (!$rag && $auto && !$query && $row['source']!=='memory') continue;
         $rows[$id] = compact('id','blocked')+['revision'=>kb_revision($id,$row)]+$row;
     }
     if (($input['expand'] ?? false)===true && ($input['provider'] ?? '')!==settings_get()['provider']) {
@@ -107,10 +113,11 @@ function kb_search(array $input): array
     }
     $expanded = ($input['expand'] ?? false)===true ? kb_expand($query) :
         array_slice(array_values(array_filter((array)($input['terms'] ?? []),fn($s)=>is_string($s) && mb_strlen(trim($s))>=2 && mb_strlen($s)<=40)),0,8);
-    $rows = kb_rank($rows,kb_terms($query,$expanded));
+    $rows = $rag ? rag_rank($rows,$query,$day,$expanded,kb_string($input['mode'] ?? '',20))
+        : kb_rank($rows,kb_terms($query,$expanded));
     $total = count($rows);
     $start = max(0,(int)($input['start'] ?? 0));
-    $rows = array_values(array_slice($rows,$start,$auto?5:20));
+    $rows = array_values(array_slice($rows,$start,$auto ? ($rag ? $settings['limit'] : 5) : 20));
     foreach ($rows as &$row) {
         if (!$only || $auto) $row['text'] = kb_excerpt($row,$row['offset']);
         unset($row['score'],$row['dependencies']);
@@ -120,23 +127,26 @@ function kb_search(array $input): array
     if (!$auto) {
         $result['pending'] = kb_pending($history);
         $result['provider'] = settings_get()['provider'];
-        foreach (['notes','todos'] as $name) $result['updated'][$name] = store_read('knowledge-'.$name,[])['updated'] ?? null;
+        foreach (['notes','todos','work'] as $name) $result['updated'][$name] = store_read('knowledge-'.$name,[])['updated'] ?? null;
     }
     return $result;
 }
 
 // Reconstruct reviewed context from server records. An edited, removed or blocked record fails closed.
-function kb_context(array $refs,mixed $input,array $blocked): array
+function kb_context(array $refs,mixed $input,array $blocked,bool $rag=false): array
 {
-    if (!is_array($input) || count($input)>5) throw new InvalidArgumentException('지식 자료를 최대 5건까지 선택하세요.');
+    $settings = rag_settings();
+    $limit = $rag ? $settings['limit'] : 5;
+    if (!is_array($input) || count($input)>$limit) throw new InvalidArgumentException("지식 자료를 최대 {$limit}건까지 선택하세요.");
+    $day = new DateTimeImmutable('today');
     if (!$input) return $refs;
-    $docs = iterator_to_array(kb_documents(store_read('knowledge',[]),store_read('agent-history',[])));
+    $docs = iterator_to_array(kb_documents(store_read('knowledge',[]),$rag ? [] : store_read('agent-history',[])));
     $seen = array_fill_keys(array_column($refs,'key'),true);
     foreach ($input as $item) {
         $key = desk_string($item['id'] ?? '',150);
         $row = $docs[$key] ?? null;
         $offset = $item['offset'] ?? 0;
-        if (!$row || isset($blocked[$key]) || !empty($row['private']) || !empty($row['restricted']) ||
+        if (!$row || ($rag && !rag_allowed($row,$settings,$day)) || isset($blocked[$key]) || !empty($row['private']) || !empty($row['restricted']) ||
             ($item['revision'] ?? '')!==kb_revision($key,$row) || !is_int($offset) || $offset<0 || $offset>mb_strlen($row['text'])) {
             throw new InvalidArgumentException('선택한 지식이 변경되었거나 제외되었습니다. 다시 검색하세요.');
         }
@@ -144,7 +154,7 @@ function kb_context(array $refs,mixed $input,array $blocked): array
         $seen[$key] = true;
         $refs['S'.(count($refs)+1)] = [
             'key'=>$key,'source'=>$row['source'],'title'=>$row['title'],'url'=>$row['url'],
-            'text'=>kb_excerpt($row,$offset),'dependencies'=>$row['dependencies'] ?? [],
+            'date'=>$row['date'] ?? '','text'=>kb_excerpt($row,$offset),'dependencies'=>$row['dependencies'] ?? [],
         ];
     }
     $size = 0;

@@ -267,11 +267,36 @@ foreach (["today","today","sunday this week","monday next week"] as $i=>$due) {
     $items[$id]=["id"=>$id,"title"=>"이번 주 점검","done"=>$i===1,"due_date"=>date("Y-m-d",strtotime($due))];
 }
 store_write("mock-ast",$items);'
+check rag-settings knowledge.php '"morning":false' -d '{"action":"rag"}'
+check rag-invalid knowledge.php '기간' -d '{"action":"rag","settings":{"news":99}}'
+check rag-work knowledge.php '"ok":true' -d '{"action":"work"}'
+check rag-tasks knowledge.php '"ok":true' -d '{"action":"todos"}'
+check rag-week knowledge.php '"total":2' -d '{"action":"search","query":"이번 주 미완료","rag":true}'
+check rag-calendar knowledge.php '업무 일정 테스트' -d '{"action":"search","query":"오늘 일정","rag":true}'
+[[ "$result" != *'PRIVATE-CANARY'* ]]
+php -r '
+require "public/api/_bootstrap.php";
+$news=["kind"=>"news","title"=>"점검 업무 테스트","date"=>date("Y-m-d"),"saved"=>time(),
+"url"=>"https://example.org/test","keywords"=>["점검"],"summary"=>["korean"=>"점검 뉴스","english"=>"Check","actions"=>["테스트"],"implications"=>["제안"]]];
+store_write("link-archive",["demo"=>$news,"expired"=>["saved"=>time()-31*86400]+$news]);'
+check rag-news knowledge.php '"total":1' -d '{"action":"search","filter":"news","rag":true}'
+kb=$(printf '%s' "$result" | php -r '$row=json_decode(stream_get_contents(STDIN),true)["rows"][0];echo json_encode([array_intersect_key($row,array_flip(["id","revision","offset"]))]);')
+run="{\"action\":\"run\",\"mode\":\"ask\",\"rag\":true,\"question\":\"점검\",\"provider\":\"openai\",\"model\":\"gpt-test\",\"knowledge\":$kb}"
+check rag-cite agent.php '"source":"news"' -d "$run"
+check rag-block knowledge.php '"ok":true' -d '{"action":"block","id":"a-demo","blocked":true}'
+check rag-blocked-agent agent.php '제외' -d "$run"
+check rag-blocked-search knowledge.php '"total":0' -d '{"action":"search","filter":"news","rag":true}'
+check rag-allow knowledge.php '"ok":true' -d '{"action":"block","id":"a-demo","blocked":false}'
+check rag-disable-news knowledge.php '"news":false' -d '{"action":"rag","settings":{"agent":true,"morning":true,"limit":5,"news":false,"work":30,"notes":90,"todos":0}}'
+check rag-stale agent.php '제외' -d "$run"
+check rag-enable-news knowledge.php '"news":30' -d '{"action":"rag","settings":{"agent":true,"morning":true,"limit":5,"news":30,"work":30,"notes":90,"todos":0}}'
 check morning-enable morning.php '"status":' -d '{"action":"configure","enabled":true}'
 if [[ "$result" == *'"early"'* ]]; then
   check morning-manual morning.php '아침 테스트' -d '{"action":"refresh"}'
 fi
 [[ "$result" == *'아침 테스트'* && "$result" != *'가짜'* ]]
+[[ "$result" == *'점검 업무 테스트'* ]]
+php -r 'require "public/api/_bootstrap.php";store_write("link-archive",[]);'
 brief=$(printf '%s' "$result" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["thread"];')
 [[ -n "$brief" ]]
 [[ "$result" == *'"model":"gpt-4o-mini"'* ]]

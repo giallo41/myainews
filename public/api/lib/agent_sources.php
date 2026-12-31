@@ -45,11 +45,14 @@ function agent_calendar(array $days, string $source): array
         foreach ($events as $event) {
             $time = $event['time'] ?: '종일';
             if ($event['end']) $time .= '–'.$event['end'];
-            $lines[] = $time.' '.$event['title'];
+            if ($source==='work') {
+                $rows[] = ['key'=>$event['key'] ?? 'w-'.hash('sha256',$date.'|'.$time.'|'.$event['title']),
+                    'date'=>$date,'title'=>$date.' '.$event['title'],'text'=>$time.' '.$event['title'],
+                    'url'=>'https://ast-plan.teia.kr/'];
+            } else $lines[] = $time.' '.$event['title'];
         }
-        $url = $source === 'personal'
-            ? 'https://calendar.google.com/calendar/u/0/r/day/'.str_replace('-','/',$date)
-            : 'https://ast-plan.teia.kr/';
+        if (!$lines) continue;
+        $url = 'https://calendar.google.com/calendar/u/0/r/day/'.str_replace('-','/',$date);
         $rows[] = ['title'=>$date.' '.AGENT_SOURCES[$source],'text'=>implode("\n",$lines),'url'=>$url];
     }
     return $rows;
@@ -111,6 +114,8 @@ function agent_preview(string $source, string $next = ''): array
         $tasks = todo_call(store_read('ast-todo-token',[])['token'] ?? '','GET');
         kb_tasks($tasks);
         $rows = agent_tasks($tasks);
+    } elseif ($source==='work') {
+        $rows = agent_calendar(array_slice(rag_sync_work(),RAG_WORK_RADIUS-6,14,true),'work');
     } else {
         $settings = store_read('connections',[]) + store_read('calendar-defaults',[]);
         $url = $settings[$source] ?? '';
@@ -142,7 +147,7 @@ function agent_context(mixed $selection): array
         foreach (array_unique($choice['indices'],SORT_REGULAR) as $i) {
             if (!is_int($i) || !isset($cache['rows'][$i])) throw new InvalidArgumentException('선택 항목을 확인하세요.');
             $row = $cache['rows'][$i];
-            if (isset($blocked[$row['key'] ?? '']) || (in_array($type,['notes','todos'],true) && empty($row['key']))) {
+            if (isset($blocked[$row['key'] ?? '']) || (in_array($type,['notes','todos','work'],true) && empty($row['key']))) {
                 throw new InvalidArgumentException('참조 설정이 바뀌었습니다. 참고 자료를 새로고침하세요.');
             }
             $size += mb_strlen($row['title'].$row['text']);

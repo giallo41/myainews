@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="N's Agent">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="stylesheet" href="assets/style.css?v=12">
-    <script src="assets/app.js?v=28" defer></script>
+    <script src="assets/app.js?v=29" defer></script>
     <link rel="stylesheet" href="assets/desk.css?v=29">
     <script src="assets/ledger.js?v=16" defer></script>
     <script src="assets/stocks.js?v=12" defer></script>
@@ -29,11 +29,11 @@
     <script src="assets/work-markdown.js?v=1" defer></script>
     <script src="assets/notes.js?v=29" defer></script>
     <link rel="stylesheet" href="assets/agent.css?v=24">
-    <script src="assets/agent.js?v=26" defer></script>
-    <link rel="stylesheet" href="assets/knowledge.css?v=26">
-    <script src="assets/knowledge.js?v=26" defer></script>
+    <script src="assets/agent.js?v=27" defer></script>
+    <link rel="stylesheet" href="assets/knowledge.css?v=27">
+    <script src="assets/knowledge.js?v=27" defer></script>
     <link rel="stylesheet" href="assets/morning.css?v=4">
-    <script src="assets/morning.js?v=4" defer></script>
+    <script src="assets/morning.js?v=6" defer></script>
     <script src="assets/desk.js?v=18" defer></script>
   </head>
   <body>
@@ -122,8 +122,8 @@
               <div id="kb-tabs" role="group" aria-label="검색 범위"></div>
             </div>
             <div class="card panel">
-              <h3>외부 자료</h3>
-              <p class="muted">최근 365일 업무노트와 AST Plan의 현재 할 일 및 완료 기록을 가져옵니다.</p>
+              <div class="row"><h3>자료 연동</h3><a href="#settings/rag">RAG 설정 →</a></div>
+              <p class="muted">뉴스 요약은 저장 즉시 반영됩니다. 업무노트, 할 일과 업무 일정은 동기화한 시점 기준입니다.</p>
               <div id="kb-sync-dates"></div>
               <button type="button" class="outline" id="kb-sync">↻ 자료 동기화</button>
               <p id="kb-progress" role="status"></p>
@@ -132,7 +132,7 @@
           <div class="kb-content">
             <form class="card panel" id="kb-search">
               <div class="kb-query">
-                <input type="search" id="kb-query" maxlength="300" aria-label="지식 검색" placeholder="기억, 업무노트, 할 일, 대화 검색">
+                <input type="search" id="kb-query" maxlength="300" aria-label="지식 검색" placeholder="예) 모바일 화면, 이번 주 미완료">
                 <button type="submit" class="primary">검색</button>
               </div>
               <div class="kb-tools">
@@ -140,6 +140,7 @@
                 <small id="kb-explain"></small>
               </div>
               <p id="kb-terms"></p>
+              <p class="muted" id="kb-scope"></p>
             </form>
             <div id="kb-pending"></div>
             <p id="kb-message" role="status"></p>
@@ -182,14 +183,16 @@
               <h3>참고 자료</h3>
               <button class="chat-action" type="button" id="agent-refresh">↻ 새로고침</button>
             </div>
+            <label><input id="agent-rag" type="checkbox"> RAG 통합 검색</label>
+            <p class="muted" id="agent-rag-hint"></p>
             <p class="muted">항목을 펼쳐 전송할 내용을 확인하고 선택하세요.</p>
             <div id="agent-sources"></div>
             <label><input type="checkbox" id="agent-use-profile" checked> 업무 프로필 포함</label>
             <div id="kb-auto">
-              <label><input id="kb-auto-check" type="checkbox" checked> 관련 지식 자동 선택</label>
-              <small>질문에 맞는 기억과 과거 대화, 동기화한 자료를 최대 5건까지 추가합니다.</small>
+              <label id="kb-auto-label"><input id="kb-auto-check" type="checkbox" checked> 관련 지식 자동 선택</label>
+              <small id="kb-auto-help">질문에 맞는 기억과 과거 대화, 동기화한 자료를 최대 5건까지 추가합니다.</small>
               <div id="kb-matches" aria-live="polite"></div>
-              <a href="#knowledge">지식 관리 →</a>
+              <a href="#knowledge/rag">검색 및 동기화 →</a>
             </div>
             <p id="agent-count" class="eyebrow" role="status"></p>
           </div>
@@ -292,6 +295,7 @@
                 </div>
               </div>
               <p id="morning-follow"></p>
+              <div id="morning-related" hidden></div>
               <p id="morning-warning"></p>
             </div>
             <div class="morning-actions">
@@ -900,6 +904,7 @@
           <button type="button" aria-controls="brief-model" aria-pressed="false">
             브리핑 설정
           </button>
+          <button type="button" aria-controls="rag" aria-pressed="false">RAG 설정</button>
           <button
             type="button"
             aria-controls="connections"
@@ -940,6 +945,30 @@
             요약은 30일, 제목·링크·키워드는 2년간 보관합니다. 원문은 서버에
             저장하지 않습니다.
           </p>
+        </form>
+        <form class="card narrow" id="rag" hidden>
+          <div>
+            <p class="eyebrow">KNOWLEDGE</p>
+            <h2>업무 자료 통합 검색</h2>
+            <p>질문과 관련된 자료를 찾아 AI에 전달합니다. 개인 일정과 과거 대화는 자동 검색에서 제외됩니다.</p>
+          </div>
+          <div id="rag-sources"></div>
+          <div class="rag-line">
+            <label for="rag-limit">최대 참고 자료 수</label>
+            <select id="rag-limit">
+              <option value="5">5건</option>
+              <option value="10">10건</option>
+              <option value="15">15건</option>
+            </select>
+          </div>
+          <div class="rag-apply">
+            <label><input type="checkbox" id="rag-agent"> AI Agent에서 기본으로 사용</label>
+            <label><input type="checkbox" id="rag-morning"> Morning Brief에 관련 자료 추가</label>
+            <p>브리핑은 기존 할 일·일정·업무노트에 관련 뉴스와 일정을 추가로 검색해 OpenAI에 전송합니다. 기본 자료와 업무노트 기간은 브리핑 설정을 따릅니다.</p>
+          </div>
+          <button type="submit" id="rag-save" class="primary" disabled>RAG 설정 저장</button>
+          <p id="rag-result" role="status"></p>
+          <a href="#knowledge/rag">자료 동기화 및 검색 테스트 →</a>
         </form>
         <form class="card narrow" id="brief-model" hidden>
           <div>
