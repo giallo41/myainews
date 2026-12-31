@@ -266,6 +266,10 @@ foreach (["today","today","sunday this week","monday next week"] as $i=>$due) {
     $id="week".$i;
     $items[$id]=["id"=>$id,"title"=>"이번 주 점검","done"=>$i===1,"due_date"=>date("Y-m-d",strtotime($due))];
 }
+foreach (["late"=>8,"older"=>12,"done"=>10,"blocked"=>14] as $id=>$days) {
+    $items[$id]=["id"=>$id,"title"=>"overdue-$id","done"=>$id==="done","due_date"=>date("Y-m-d",strtotime("-$days days"))];
+}
+store_update("knowledge",function($db){ $db["blocked"]["t-blocked"]=true; return $db; });
 store_write("mock-ast",$items);'
 check rag-settings knowledge.php '"morning":false' -d '{"action":"rag"}'
 check rag-invalid knowledge.php '기간' -d '{"action":"rag","settings":{"news":99}}'
@@ -302,6 +306,10 @@ if [[ "$result" == *'"early"'* ]]; then
 fi
 [[ "$result" == *'아침 테스트'* && "$result" != *'가짜'* ]]
 [[ "$result" == *'점검 업무 테스트'* ]]
+printf '%s' "$result" | php -r '
+$data=json_decode(stream_get_contents(STDIN),true);
+if ($data["counts"]["late"]!==2 || array_column($data["overdue"],"title")!==["overdue-older","overdue-late"]) exit(1);'
+echo "PASS morning-overdue-list"
 php -r 'require "public/api/_bootstrap.php";store_write("link-archive",[]);'
 brief=$(printf '%s' "$result" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["thread"];')
 [[ -n "$brief" ]]
@@ -314,20 +322,27 @@ check morning-cache morning.php "$brief" -d '{"action":"open"}'
 # A pre-upgrade briefing must not display the old all-time count as this week's count.
 php -r '
 require "public/api/_bootstrap.php";
-$id=store_read("morning-day")["thread"];
+$cache=store_read("morning-day");
+$id=$cache["thread"];
+unset($cache["tasks"]);
+store_write("morning-day",$cache);
 $history=store_read("agent-history");
+if (isset($history[$id]["turns"][0]["morning"]["overdue"])) exit(1);
 $counts=&$history[$id]["turns"][0]["morning"]["counts"];
 unset($counts["week"]);
 $counts["open"]=99;
 store_write("agent-history",$history);'
 check morning-week-upgrade morning.php '"week":2' -d '{"action":"open"}'
-[[ "$result" == *"$brief"* ]]
+[[ "$result" == *"$brief"* && "$result" == *'overdue-older'* ]]
+php -r 'require "public/api/_bootstrap.php";store_update("mock-ast",function($items){$items["older"]["done"]=true;return $items;});'
+check morning-overdue-cache morning.php 'overdue-older' -d '{"action":"open"}'
 check morning-delete agent.php '"ok":true' -d "{\"action\":\"delete\",\"id\":\"$brief\"}"
 check morning-no-replay morning.php '"deleted"' -d '{"action":"open"}'
 check morning-model-switch morning-model.php '"model":"gpt-unavailable"' -d '{"action":"save","model":"gpt-unavailable"}'
 check morning-model-failure morning.php '다른 모델' -d '{"action":"refresh"}'
 check morning-model-recover morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test"}'
 check morning-regenerate morning.php '아침 테스트' -d '{"action":"refresh"}'
+[[ "$result" == *'"late":1'* && "$result" != *'overdue-older'* ]]
 [[ "$result" == *'"model":"gpt-test"'* ]]
 check morning-period-save morning-model.php '"model":"gpt-test"' -d '{"action":"save","model":"gpt-test","noteWeeks":2}'
 check morning-period-selected morning-model.php '"noteWeeks":2'
