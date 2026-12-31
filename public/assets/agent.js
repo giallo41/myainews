@@ -47,6 +47,17 @@ const personalAgent = (() => {
     finding = false,
     delay;
   const rejected = new Set();
+  const rag = el("rag");
+  let syncing = false, syncVersion = 0, syncStatus = "";
+  function configureRag(enabled) {
+    if (!ready || busy) return;
+    rag.checked = enabled;
+    if (enabled) el("previous").checked = false;
+    pinned = null;
+    rejected.clear();
+    refresh();
+  }
+  rag.onchange = () => configureRag(rag.checked);
   function drawPicks(rows) {
     const box = $("kb-matches");
     box.replaceChildren();
@@ -68,6 +79,8 @@ const personalAgent = (() => {
           "span",
           {
             memory: "AI Memory",
+            news: "뉴스 요약",
+            work: "업무 일정",
             notes: "Notion",
             todos: "AST Plan",
             chat: "AI 대화",
@@ -77,7 +90,7 @@ const personalAgent = (() => {
       box.append(label, detail);
       return { row, input };
     });
-    if (!rows.length && $("kb-auto-check").checked)
+    if (!rows.length && (rag.checked || $("kb-auto-check").checked))
       box.textContent = "관련 지식이 없습니다.";
     update();
   }
@@ -85,12 +98,12 @@ const personalAgent = (() => {
     clearTimeout(delay);
     const version = ++lookup;
     finding = false;
-    if (!ready || !state.logged) return;
+    if (!ready || !state.logged || syncing) return;
     if (pinned) {
       drawPicks([pinned]);
       return;
     }
-    if (!$("kb-auto-check").checked) {
+    if (!rag.checked && !$("kb-auto-check").checked) {
       drawPicks([]);
       return;
     }
@@ -100,16 +113,24 @@ const personalAgent = (() => {
     update();
     delay = setTimeout(async () => {
       try {
-        const omit = Object.values(groups).flatMap((g) =>
+        const omit = rag.checked ? [] : Object.values(groups).flatMap((g) =>
           (g.data?.rows || []).map((r) => r.key).filter(Boolean),
         );
         const data = await knowledge.request("search", {
           auto: true,
+          rag: rag.checked,
+          mode,
           query: Array.from(el("question").value.trim()).slice(0, 300).join(""),
           thread: thread?.id || "",
           omit,
         });
-        if (version === lookup) drawPicks(data.rows);
+        if (version === lookup) {
+          if (rag.checked) {
+            el("rag-hint").textContent = "검색 " + data.total + "건 · 추천 " + data.rows.length + "건" +
+              syncStatus + (data.notesPending ? " · 업무노트 동기화 필요" : "");
+          }
+          drawPicks(data.rows);
+        }
       } catch (e) {
         if (version === lookup) $("kb-matches").textContent = e.message;
       } finally {
@@ -127,10 +148,17 @@ const personalAgent = (() => {
   el("question").oninput = recall;
   function attach(row) {
     if (busy) throw new Error("진행 중인 작업을 마친 뒤 다시 시도하세요.");
+    if (!ready) open();
+    syncVersion++;
+    syncing = false;
+    rag.checked = false;
+    rag.disabled = false;
+    el("sources").hidden = $("kb-auto-label").hidden = $("kb-auto-help").hidden = false;
+    el("rag-hint").textContent = "";
+    for (const g of Object.values(groups)) if (!g.data) g.count.textContent = "선택 시 조회";
     pinned = row;
     rejected.clear();
     $("kb-auto-check").checked = false;
-    if (!ready) open();
     display(null);
     for (const g of Object.values(groups)) {
       g.toggle.checked = g.toggle.indeterminate = false;
@@ -143,6 +171,9 @@ const personalAgent = (() => {
   }
   function reset() {
     lookup++;
+    syncVersion++;
+    syncing = false;
+    rag.checked = false;
     clearTimeout(delay);
     picks = [];
     pinned = null;
@@ -171,6 +202,7 @@ const personalAgent = (() => {
   function lock(value) {
     busy = value;
     $("kb-auto").inert = value;
+    rag.disabled = value || syncing;
     for (const id of [
       "form",
       "results",
@@ -187,6 +219,7 @@ const personalAgent = (() => {
   }
   function selected() {
     const selection = {};
+    if (rag.checked) return selection;
     for (const [key, group] of Object.entries(groups)) {
       if (!group.toggle.checked || !group.data) continue;
       const indices = group.checks.flatMap((check, i) =>
@@ -201,7 +234,7 @@ const personalAgent = (() => {
     const count =
       picks.filter((p) => p.input.checked).length +
       Object.values(selected()).reduce((sum, g) => sum + g.indices.length, 0);
-    const loading = Object.values(groups).some((g) => g.loading);
+    const loading = syncing || (!rag.checked && Object.values(groups).some((g) => g.loading));
     el("refresh").disabled = loading;
     el("count").textContent = loading
       ? "자료 확인 중…"
@@ -304,8 +337,28 @@ const personalAgent = (() => {
     if (g.checks.length) g.toggle.checked = n > 0;
     g.toggle.indeterminate = n > 0 && n < g.checks.length;
   }
-  function refresh() {
-    for (const key of Object.keys(sources)) loadGroup(key);
+  async function refresh() {
+    const current = ++syncVersion;
+    el("sources").hidden = $("kb-auto-label").hidden = $("kb-auto-help").hidden = rag.checked;
+    el("rag-hint").textContent = "";
+    if (!rag.checked) {
+      syncing = rag.disabled = false;
+      for (const key of Object.keys(sources)) loadGroup(key);
+      return;
+    }
+    lookup++;
+    clearTimeout(delay);
+    picks = [];
+    syncing = rag.disabled = true;
+    $("kb-matches").textContent = "할 일과 업무 일정 확인 중…";
+    update();
+    const results = await Promise.allSettled(["todos", "work"].map((id) => knowledge.request(id)));
+    if (current !== syncVersion) return;
+    const failed = results.flatMap((r, i) => r.status === "rejected" ? [["할 일","업무 일정"][i]] : []);
+    syncStatus = failed.length ? " · " + failed.join(", ") + " 갱신 실패, 이전 자료 사용 가능" : "";
+    syncing = rag.disabled = false;
+    recall();
+    update();
   }
   el("refresh").onclick = refresh;
   el("use-profile").onchange = update;
@@ -320,6 +373,7 @@ const personalAgent = (() => {
         ? "예) 지난 회의에서 결정한 사항과 남은 업무를 정리해 줘."
         : "추가 요청을 입력하세요 (선택)";
     el("question").required = mode === "ask";
+    if (rag.checked) recall();
     update();
   }
   for (const b of el("form").querySelectorAll("[data-mode]"))
@@ -511,8 +565,10 @@ const personalAgent = (() => {
         turn.todos[index] = updated;
         card.replaceWith(taskCard(turn, updated, index));
         loadTodos(true);
-        if (updated.status === "registered" && !groups.todos.loading)
-          loadGroup("todos");
+        if (updated.status === "registered" && !groups.todos.loading) {
+          if (rag.checked) refresh();
+          else loadGroup("todos");
+        }
       } catch (e) {
         problem.textContent = e.message;
       } finally {
@@ -524,7 +580,7 @@ const personalAgent = (() => {
     return card;
   }
   function display(data) {
-    if (thread?.id !== data?.id) el("previous").checked = !!data;
+    if (thread?.id !== data?.id) el("previous").checked = !!data && !rag.checked;
     thread = data;
     recall();
     el("previous-label").hidden = el("delete").hidden = !data;
@@ -563,7 +619,7 @@ const personalAgent = (() => {
       );
       for (const [id, ref] of entries) {
         const a = link(ref);
-        const name = { notes: "Notion", todos: "AST Plan" }[ref.source];
+        const name = { notes: "Notion", todos: "AST Plan", news: "뉴스 요약", work: "업무 일정" }[ref.source];
         a.prepend("[" + id + "] " + (name ? name + " · " : ""));
         refs.append(a);
       }
@@ -631,6 +687,7 @@ const personalAgent = (() => {
         profile: el("use-profile").checked,
         continue: el("previous").checked,
         selection: selected(),
+        rag: rag.checked,
         knowledge: picks
           .filter((p) => p.input.checked)
           .map(({ row }) => ({
@@ -660,7 +717,21 @@ const personalAgent = (() => {
     provider.value =
       preference("agent-provider") === "gemini" ? "gemini" : "openai";
     models();
-    refresh();
+    const current = ++syncVersion;
+    syncing = rag.disabled = true;
+    update();
+    knowledge.request("rag").then(({settings}) => {
+      if (current !== syncVersion) return;
+      syncing = rag.disabled = false;
+      rag.checked = settings.agent;
+      if (rag.checked) el("previous").checked = false;
+      refresh();
+    }).catch((err) => {
+      if (current !== syncVersion) return;
+      syncing = rag.disabled = false;
+      message(err.message);
+      update();
+    });
   }
-  return { reset, open, read, recall, attach };
+  return { reset, open, read, recall, attach, configureRag };
 })();

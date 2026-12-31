@@ -74,6 +74,20 @@ const morning = (() => {
       part.append(node("b", data.counts?.[key] ?? "–"), node("small", title));
       counts.append(part);
     }
+    const related = el("related");
+    related.hidden = !data.related?.length;
+    related.replaceChildren();
+    if (!related.hidden) {
+      related.append(node("b", "추가 참고 자료 · " + data.related.length + "건"));
+      for (const item of data.related) {
+        const label = item.source === "news" ? "뉴스 요약" : "업무 일정";
+        const a = node("a", label + " · " + item.title + " ↗");
+        a.href = item.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        related.append(a);
+      }
+    }
     const events = el("events");
     events.replaceChildren();
     for (const event of data.events || []) {

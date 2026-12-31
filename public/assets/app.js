@@ -95,7 +95,7 @@ function route() {
   }
   if (page === "stats") renderStats();
   if (page !== "settings") selectSettings("prefs");
-  else if (key === "morning") selectSettings("brief-model");
+  else selectSettings(key === "morning" ? "brief-model" : key === "rag" ? "rag" : "prefs");
 }
 window.addEventListener("hashchange", () => {
   notice();
@@ -263,7 +263,7 @@ async function detail(id) {
       target.append(
         node(
           "p",
-          "30일 보관 기간이 지나 요약이 삭제되었습니다. 원문을 다시 요약할 수 있습니다.",
+          "보관 기간이 지나 요약이 삭제되었습니다. 원문을 다시 요약할 수 있습니다.",
         ),
       );
     const again = button("다시 요약하기", "tag", () => {
@@ -335,12 +335,12 @@ function selectSettings(id) {
     resultMessage(panel);
   }
   if (id !== "security") $("security").reset();
-  if (id === "brief-model") {
-    if (location.hash === "#settings") history.replaceState(null, "", "#settings/morning");
-    morning.loadModels();
-  } else if (state.logged && location.hash === "#settings/morning") {
-    history.replaceState(null, "", "#settings");
+  if (state.logged && location.hash.split("/")[0] === "#settings") {
+    const route = { "brief-model": "/morning", rag: "/rag" }[id] || "";
+    history.replaceState(null, "", "#settings" + route);
   }
+  if (id === "brief-model") morning.loadModels();
+  if (id === "rag") knowledge.settings();
 }
 for (const tab of document.querySelectorAll(".settings-menu button")) {
   tab.onclick = () => selectSettings(tab.getAttribute("aria-controls"));
