@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function agenda_days(string $ics, DateTimeImmutable $today, int $count = 2): array
+function agenda_days(string $ics, DateTimeImmutable $today, int $count = 2, bool $workKeys = false): array
 {
     require_once __DIR__.'/../vendor/autoload.php';
     $zone = $today->getTimezone();
@@ -20,7 +20,12 @@ function agenda_days(string $ics, DateTimeImmutable $today, int $count = 2): arr
             $day = new DateTimeImmutable($date,$zone);
             $next = $day->modify('+1 day');
             if ($start >= $next || ($end <= $day && $start < $day)) continue;
-            $days[$date][] = [
+            $identity = [];
+            if ($workKeys) {
+                $uid = (string)$event->UID ?: (string)$event->SUMMARY.'|'.$start->format('c');
+                $identity['key'] = 'w-'.hash('sha256',$uid.'|'.$date);
+            }
+            $days[$date][] = $identity + [
                 'title'=>text_cut((string)$event->SUMMARY ?: '일정', 160),
                 'time'=>$all ? '' : ($start < $day ? '00:00' : $start->format('H:i')),
                 'end'=>$all || $end <= $start->modify('+1 second') ? '' : ($end >= $next ? '24:00' : $end->format('H:i')),

@@ -4,11 +4,13 @@ const knowledge = (() => {
   const el = (id) => $("kb-" + id);
   const sources = {
     memory: "AI Memory",
+    news: "뉴스 요약",
     notes: "Notion 업무노트",
+    work: "업무 캘린더",
     todos: "AST Plan 할 일",
     chat: "AI 대화",
   };
-  const tabs = { "": "전체 자료", ...sources, blocked: "AI 참조 제외" };
+  const tabs = { rag: "RAG 통합 검색", "": "전체 자료", ...sources, blocked: "AI 참조 제외" };
   let filter = "",
     key = "",
     seq = 0,
@@ -81,10 +83,10 @@ const knowledge = (() => {
       container.append(b);
     }
     el("sync-dates").replaceChildren(
-      ...["notes", "todos"].map((id) =>
+      ...["notes", "todos", "work"].map((id) =>
         node(
           "p",
-          (id === "notes" ? "Notion" : "AST Plan") +
+          sources[id] +
             " · " +
             (data.updated[id] || "동기화 전"),
         ),
@@ -281,7 +283,7 @@ const knowledge = (() => {
       );
     if (row.source === "memory")
       actions.append(button("수정", "chat-action", () => edit(row)));
-    if (row.source !== "chat")
+    if (["notes", "todos", "memory"].includes(row.source))
       actions.append(
         button("삭제", "chat-action kb-remove", () => change(row, "remove")),
       );
@@ -302,7 +304,8 @@ const knowledge = (() => {
     say(expand ? "연관 표현을 찾는 중…" : "");
     try {
       const data = await request("search", {
-        filter,
+        filter: filter === "rag" ? "" : filter,
+        rag: filter === "rag",
         query,
         start,
         expand,
@@ -312,6 +315,9 @@ const knowledge = (() => {
       });
       if (seq !== version) return;
       drawTabs(data);
+      el("scope").textContent = filter === "rag"
+        ? "설정한 기간과 자료만 검색합니다. 할 일은 마감일 기준입니다."
+        : "";
       expanded = data.expanded;
       el("terms").textContent = expanded.length
         ? "연관 표현 · " + expanded.join(" · ")
@@ -371,8 +377,8 @@ const knowledge = (() => {
     }
   }
   function open(id = "") {
-    key = id;
-    filter = "";
+    key = id === "rag" ? "" : id;
+    filter = id === "rag" ? "rag" : "";
     el("query").value = "";
     load();
   }
@@ -405,6 +411,14 @@ const knowledge = (() => {
       try {
         await request("todos");
         results.push("할 일 완료");
+      } catch (e) {
+        results.push(e.message);
+      }
+      if (session !== version) return;
+      try {
+        status.textContent = results.join(" · ") + " · 업무 일정 조회 중…";
+        await request("work");
+        results.push("일정 완료");
       } catch (e) {
         results.push(e.message);
       }
@@ -447,5 +461,75 @@ const knowledge = (() => {
       if (state.logged) box.textContent = e.message;
     }
   }
-  return { open, request, widget, reset, proposal };
+  let settingsVersion = 0;
+  async function settings() {
+    const version = ++settingsVersion;
+    $("rag-save").disabled = true;
+    $("rag-sources").replaceChildren();
+    resultMessage("rag", "검색 설정을 불러오는 중…");
+    try {
+      const data = await request("rag");
+      if (version !== settingsVersion) return;
+      const help = {
+        news: "저장일 기준 · 요약은 30일간 보관",
+        notes: "Notion 동기화 기준 · 오늘 포함",
+        todos: "마감일 기준 · 기한 미정은 전체에 포함",
+        work: "업무 일정만 · 한국 시간 기준",
+      };
+      for (const [id, periods] of Object.entries(data.periods)) {
+        const line = node("div", null, "rag-line");
+        const box = node("div");
+        const label = node("label");
+        const check = node("input");
+        check.type = "checkbox";
+        check.id = "rag-use-" + id;
+        check.checked = data.settings[id] !== false;
+        label.append(check, document.createTextNode(" " + sources[id]));
+        box.append(label, node("p", help[id]));
+        const select = node("select");
+        select.id = "rag-" + id;
+        select.setAttribute("aria-label", sources[id] + " 검색 기간");
+        for (const days of periods) {
+          const name = ["todos", "work"].includes(id) ? "전후 " : "최근 ";
+          select.add(new Option(days ? name + days + "일" : "전체", String(days)));
+        }
+        if (check.checked) select.value = String(data.settings[id]);
+        select.disabled = !check.checked;
+        check.onchange = () => { select.disabled = !check.checked; };
+        line.append(box, select);
+        $("rag-sources").append(line);
+      }
+      $("rag-agent").checked = data.settings.agent;
+      $("rag-morning").checked = data.settings.morning;
+      $("rag-limit").value = String(data.settings.limit);
+      $("rag-save").disabled = false;
+      resultMessage("rag");
+    } catch (e) {
+      if (version === settingsVersion) resultMessage("rag", e.message, true);
+    }
+  }
+  $("rag").onsubmit = async (event) => {
+    event.preventDefault();
+    if ($("rag-save").disabled) return;
+    const version = ++settingsVersion;
+    const settings = {
+      agent: $("rag-agent").checked,
+      morning: $("rag-morning").checked,
+      limit: Number($("rag-limit").value),
+    };
+    for (const id of ["news", "notes", "todos", "work"])
+      settings[id] = $("rag-use-" + id).checked && Number($("rag-" + id).value);
+    $("rag-save").disabled = true;
+    try {
+      await request("rag", { settings });
+      if (version !== settingsVersion) return;
+      personalAgent.configureRag(settings.agent);
+      resultMessage("rag", "저장했습니다. 오늘 브리핑은 다시 생성할 때 반영됩니다.");
+    } catch (e) {
+      if (version === settingsVersion) resultMessage("rag", e.message, true);
+    } finally {
+      if (version === settingsVersion) $("rag-save").disabled = false;
+    }
+  };
+  return { open, request, widget, reset, proposal, settings };
 })();

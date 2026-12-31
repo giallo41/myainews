@@ -10,6 +10,15 @@ $input = read_json_body();
 $action = $input['action'] ?? '';
 try {
     switch ($action) {
+        case 'rag':
+            if (array_key_exists('settings',$input)) {
+                if (!is_array($input['settings'])) fail('설정값을 확인하세요.',422);
+                rag_save($input['settings']);
+            }
+            json_out(['settings'=>rag_settings(),'periods'=>RAG_DAYS]);
+        case 'work':
+            rag_sync_work();
+            break;
         case 'search':
             json_out(kb_search($input));
         case 'widget':
@@ -47,6 +56,7 @@ try {
 } catch (Throwable $e) {
     fail(match ($action) {
         'notes'=>'Notion 업무노트를 동기화하지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+        'work'=>'업무 캘린더를 동기화하지 못했습니다.',
         'todos'=>'AST Plan 할 일을 동기화하지 못했습니다. 연결을 확인하세요.',
         'search'=>'검색하지 못했습니다. AI 설정을 확인하거나 일반 검색을 사용하세요.',
         default=>'변경을 저장하지 못했습니다. 잠시 후 다시 시도하세요.',

@@ -317,3 +317,28 @@
     gap: 6px;
   }
 }
+
+#rag { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+#rag h2 { margin: 4px 0 8px; }
+#rag label, #rag a, .kb-sidebar a { font-weight: 650; }
+#rag a, .kb-sidebar a, #morning-related a { color: var(--green); font-size: 14px; }
+#rag p:not(.eyebrow, [role]), #kb-scope, #agent-rag-hint {
+  color: var(--muted); font-size: 13px; line-height: 1.65;
+}
+#rag input[type="checkbox"] { width: 17px; height: 17px; vertical-align: middle; accent-color: var(--green); }
+.rag-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#rag-sources .rag-line { padding: 15px 0; border-bottom: 1px solid var(--line); }
+#rag-sources p { margin: 3px 0 0; }
+.rag-line select { width: 140px; flex: none; padding: 10px; }
+.rag-apply { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--soft); }
+#rag-save { width: 100%; }
+#morning-related:not([hidden]) { display: grid; gap: 7px; margin-top: 16px; font-size: 14px; overflow-wrap: anywhere; }
+#kb-scope:empty, #agent-rag-hint:empty { display: none; }
+@media (max-width: 600px) {
+  #settings .settings-menu { display: flex; flex-wrap: wrap; }
+  #settings .settings-menu button { flex: 1 0 30%; }
+  .rag-line select { width: 106px; font-size: 13px; padding: 9px 5px; }
+  #rag label { font-size: 14px; }
+  #rag-sources .rag-line { flex-wrap: wrap; }
+  #rag-sources .rag-line div { flex: 1 1 136px; }
+}

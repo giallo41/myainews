@@ -2,9 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__.'/agent_sources.php';
 require_once __DIR__.'/chat.php';
+require_once __DIR__.'/rag.php';
 
 const MEMORY_TYPES = ['프로필','프로젝트','의사결정','선호','관계자','목표','교훈','미결 사항'];
-const KB_SOURCES = ['memory'=>'AI Memory','chat'=>'AI 대화','notes'=>'Notion 업무노트','todos'=>'AST Plan 할 일'];
+const KB_SOURCES = ['memory'=>'AI Memory','chat'=>'AI 대화','news'=>'뉴스 요약','work'=>'업무 일정','notes'=>'Notion 업무노트','todos'=>'AST Plan 할 일'];
 
 function kb_string(mixed $value, int $limit): string
 {
@@ -90,7 +91,7 @@ function kb_tasks(array $tasks): void
     foreach ($tasks as $t) {
         $row = agent_tasks([$t])[0];
         $row['text'] = explode("\n",$row['text'],2)[0]."\n".($t['memo'] ?? '');
-        $rows[$row['key']] = ['date'=>$t['due_date'] ?? '']+$row;
+        $rows[$row['key']] = ['date'=>$t['due_date'] ?? '','done'=>!empty($t['done'])]+$row;
     }
     kb_sources('todos',$rows);
 }
@@ -175,8 +176,10 @@ function kb_documents(array $db,array $history): Generator
         }
     }
     $cutoff = date('Y-m-d',strtotime('-364 days'));
-    foreach (['notes','todos'] as $source) {
+    yield from rag_news();
+    foreach (['notes','todos','work'] as $source) {
         $cache = store_read('knowledge-'.$source,[]);
+        if ($source==='work' && ($cache['feed'] ?? '')!==hash('sha256',rag_work_url())) continue;
         if ($source==='notes' && ($cache['parent'] ?? '')!==(store_read('notion-config',[])['parents']['work'] ?? '')) continue;
         foreach ($cache['rows'] ?? [] as $key=>$row) {
             if ($source==='notes' && $row['date']<$cutoff) continue;
