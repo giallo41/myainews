@@ -117,18 +117,28 @@ jobs:
           fi
 
       - name: "FTP 4/4: Upload public/"
+        shell: bash
         env:
           LFTP_PASSWORD: ${{ secrets.CAFE24_FTP_PASSWORD }}
         run: |
-          if ! lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cd \"$REMOTE_DIR\"; mirror --reverse --verbose --only-newer --no-perms public/ ./; bye"; then
+          # Publish the entry point last so a new asset URL cannot cache an old script.
+          if ! lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cd \"$REMOTE_DIR\"; mirror --reverse --verbose --only-newer --no-perms --exclude='^index[.]html$' public/ ./; bye"; then
             echo "::error::Upload failed. Check write permission on '$REMOTE_DIR' and the output above."
             exit 1
           fi
+          grep -oE 'assets/[a-zA-Z0-9_./-]+\.(js|css)\?v=[0-9.]+' public/index.html | while read -r asset; do
+            curl -fsSL --retry 2 --max-time 20 "$SITE_URL/$asset" | cmp - "public/${asset%%\?*}" || {
+              echo "::error::Asset mismatch at $asset. Keeping the previous index.html."
+              exit 1
+            }
+          done
+          lftp --env-password -u "$FTP_USER" -p "$FTP_PORT" "$FTP_HOST" -e "cd \"$REMOTE_DIR\"; put public/index.html -o index.html; bye"
 
       - name: Smoke test
         run: |
           sleep 3
           page=$(curl -fsSL --max-time 20 "$SITE_URL/") || { echo "::error::$SITE_URL did not respond"; exit 1; }
+          [[ "$page" == "$(cat public/index.html)" ]] || { echo "::error::Published index.html is out of date"; exit 1; }
           echo "$page" | grep -q 'data-app="myainews"' || { echo "::error::App page not found at $SITE_URL"; exit 1; }
           health=$(curl -fsSL --max-time 20 "$SITE_URL/api/health.php") || { echo "::error::$SITE_URL/api/health.php did not respond (PHP not running?)"; exit 1; }
           echo "$health"
