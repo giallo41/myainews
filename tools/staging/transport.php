@@ -7,6 +7,28 @@ function staging_init(): void
 {
     if (!store_exists('staging-ready')) staging_seed();
     staging_morning();
+    if (!store_exists('stage-retention-seed')) {
+        store_update('stage-retention-seed',function($ready) {
+            if ($ready) return $ready;
+            store_update('link-archive',function($rows) {
+                $saved = strtotime('-60 days');
+                $url = 'https://example.org/onboarding';
+                $id = hash('sha256',$url);
+                $sample = compact('id','url','saved') + [
+                    'kind'=>'news','title'=>'[예시] 온보딩 절차를 간소화한 서비스 사례',
+                    'date'=>date('Y-m-d',$saved),'keywords'=>['온보딩','가입','안내'],
+                    'mentions'=>['온보딩'=>2,'가입'=>1,'안내'=>1],
+                    'summary'=>['model'=>'STAGING','scope'=>'보관 기간 확인용 모의 데이터',
+                        'korean'=>'가입 과정에서 필수 입력 항목을 줄이고 첫 사용 안내를 개선한 온보딩 사례입니다.',
+                        'english'=>'A sample onboarding flow with fewer required fields and clearer guidance.',
+                        'implications'=>['첫 사용 과정에서 이탈이 많은 단계를 파악할 수 있습니다.'],
+                        'actions'=>['온보딩 단계별 이탈률을 비교합니다.']],
+                ];
+                return [$id=>$sample]+$rows;
+            });
+            return true;
+        });
+    }
     if (!store_exists('stage-rag-seed')) {
         store_update('stage-rag-seed',function($ready) {
             if ($ready) return $ready;

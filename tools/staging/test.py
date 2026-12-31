@@ -39,6 +39,14 @@ with tempfile.TemporaryDirectory() as folder:
         assert api("login", password="local-test")["loggedIn"]
         assert [(c.name,c.path) for c in jar] == [("myainews_staging","/staging/")]
         assert not (Path(folder)/"data").exists()
+        settings = api("knowledge",action="rag")["settings"]
+        assert settings["news"] == 0
+        search = dict(action="search",filter="news",query="온보딩",rag=True)
+        assert api("knowledge",**search)["total"] == 1
+        api("knowledge",action="rag",settings=dict(settings,news=30))
+        assert api("knowledge",**search)["total"] == 0
+        api("knowledge",action="rag",settings=settings)
+        assert api("knowledge",**search)["total"] == 1
         selection = {}
         for key in ["notes","todos","personal","work"]:
             data = api("agent", action="source", source=key)
