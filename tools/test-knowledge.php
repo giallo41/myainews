@@ -42,3 +42,5 @@ kb_test(!rag_allowed($documents['news'],['news'=>false]+RAG_DEFAULT,$day)
 kb_test(rag_allowed($documents['undated'],RAG_DEFAULT,$day) && !rag_allowed($documents['undated'],['todos'=>7]+RAG_DEFAULT,$day),'undated tasks only in full range');
 foreach (['private','personal','chat','memory'] as $source)
     kb_test(!rag_allowed(compact('source'),RAG_DEFAULT,$day),'excluded '.$source);
+kb_test(count(array_unique(array_column(rag_rank($documents,'모바일 관련 뉴스, 업무노트, 할 일과 일정을 찾아줘',$day),'source')))===4,'multiple source names in one request');
+kb_test(array_keys(rag_rank($documents,'이번 주 미완료 할 일은 몇 건이야?',$day))===['todos'],'count phrasing');

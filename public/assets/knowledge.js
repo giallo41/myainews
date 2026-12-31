@@ -72,6 +72,7 @@ const knowledge = (() => {
       const b = button("", "", () => {
         filter = id;
         key = "";
+        history.replaceState(null, "", id === "rag" ? "#knowledge/rag" : "#knowledge");
         load();
       });
       b.append(node("span", name));
@@ -236,7 +237,7 @@ const knowledge = (() => {
     if (key) box.classList.add("expanded");
     else actions.append(link("자세히 보기", go(row.id)));
     if (row.origin) actions.append(link("원본 대화 ↗", row.origin));
-    if (row.source !== "memory")
+    if (row.source !== "memory" && row.url !== go(row.id))
       actions.append(
         link(row.source === "chat" ? "대화 열기 ↗" : "원본 ↗", row.url),
       );

@@ -94,25 +94,30 @@ function rag_rank(array $rows,string $query,DateTimeImmutable $day,array $expand
         $done = !str_starts_with($m[0],'미') && !str_starts_with($m[0],'남은');
         $q = str_replace($m[0],' ',$q);
     }
-    $todo = $done!==null || preg_match('/할\s*일|마감|to-?do/iu',$q);
-    if ($todo) $q = preg_replace('/할\s*일|마감|to-?do/iu',' ',$q);
-    $work = !$todo && preg_match('/(?:업무\s*)?(?:일정|캘린더)/u',$q);
-    if ($work) $q = preg_replace('/(?:업무\s*)?(?:일정|캘린더)/u',' ',$q);
-    if ($todo) $q = str_replace('업무',' ',$q);
-    $q = trim(preg_replace('/(알려\s*줘|보여\s*줘|정리해\s*줘|몇\s*건|목록|주세요|어떤|있어)[?？.]*/u',' ',$q));
-    $q = trim(preg_replace('/(?:^|\s)(?:이|을|를|에|의|가|중|인|은|는|은요)(?=\s|$)/u',' ',$q)," ?.");
+    $types = $done!==null ? ['todos'=>true] : [];
+    foreach (['news'=>'뉴스|기사','notes'=>'업무\s*노트|회의록','work'=>'(?:업무\s*)?(?:일정|캘린더)',
+              'todos'=>'할\s*일|마감|to-?do'] as $type=>$pattern) {
+        $q = preg_replace('/(?:'.$pattern.')(?:들)?(?:에서|으로|까지|하고|이랑|와|과|을|를|은|는|에|이|가)?/iu',' ',$q,-1,$found);
+        if ($found) $types[$type] = true;
+    }
+    if (isset($types['todos'])) $q = str_replace('업무',' ',$q);
+    $q = preg_replace('/[?,.？]|(?:알려|보여|정리해|찾아)\s*(?:줘|주세요)|몇\s*건(?:이야)?|목록|주세요|어떤|있어/u',' ',$q);
+    $q = trim(preg_replace('/(?:^|\s)(?:이|을|를|에|의|가|중|인|은|는|은요|및|관련|관련된|관련해서)(?=\s|$)/u',' ',$q));
     $queryEmpty = $query==='';
-    $rows = array_filter($rows,function($r) use($queryEmpty,$from,$to,$done,$todo,$work,$mode,$today) {
+    if ($mode==='weekly' && !$from) {
+        $from = $day->modify('monday this week')->format('Y-m-d');
+        $to = $today;
+    }
+    $rows = array_filter($rows,function($r) use($queryEmpty,$from,$to,$done,$types,$mode,$today) {
         if ($from && ($r['date']<$from || $r['date']>$to)) return false;
-        if ($work && $r['source']!=='work') return false;
-        if ($todo && $r['source']!=='todos') return false;
-        if ($done!==null && ($r['done'] ?? str_starts_with($r['text'],'완료'))!==$done) return false;
+        if ($types && !isset($types[$r['source']])) return false;
+        if ($r['source']==='todos' && $done!==null && ($r['done'] ?? str_starts_with($r['text'],'완료'))!==$done) return false;
         if ($queryEmpty && $mode==='brief' && $r['source']==='todos' && !empty($r['done'])) return false;
         if ($queryEmpty && $mode==='brief' && $r['source']==='work' && $r['date']<$today) return false;
         return true;
     });
-    $ranked = kb_rank($rows,kb_terms($q,$expanded));
-    if ($q==='' && !$expanded) {
+    $ranked = kb_rank($rows,$q==='' ? [] : kb_terms($q,$expanded));
+    if ($q==='') {
         // Upcoming events are more useful than distant ones. Overdue tasks come first.
         uasort($ranked,function($a,$b) use($today) {
             $key = fn($r)=>match($r['source']) {
@@ -147,13 +152,15 @@ function rag_morning(array $rows,array $calendar,array $settings,array $blocked,
         $topic = $source==='notes' ? mb_substr($row['text'],0,200) : $row['title'];
         foreach (kb_terms($topic) as $word=>$weight) {
             if (count($terms)>=80) break;
-            if ($weight>=3 || preg_match('/^\d|^(회의|검토|공유|업무|준비|오늘|확인|정리|자료|진행|완료|미완료)$/u',(string)$word)) continue;
+            if (($weight>=3 && str_contains($topic,' ')) || preg_match('/^\d|^(회의|검토|공유|업무|준비|오늘|확인|정리|자료|진행|완료|미완료)$/u',(string)$word)) continue;
             $terms[$word] = $weight;
         }
     }
     if (!$terms) return [];
-    if ($settings['news']!==false) foreach (rag_news() as $id=>$row) {
-        if (!isset($blocked[$id]) && rag_allowed($row,$settings,$day)) $candidates[$id] = $row;
+    if ($settings['news']!==false) {
+        foreach (rag_news() as $id=>$row) {
+            if (!isset($blocked[$id]) && rag_allowed($row,$settings,$day)) $candidates[$id] = $row;
+        }
     }
     foreach (agent_calendar($calendar,'work') as $row) {
         $id = $row['key'];
