@@ -37,8 +37,9 @@ kb_test(array_keys(rag_rank($documents,'지난주 일정',$day))===['last'],'pre
 kb_test(array_keys(rag_rank($documents,'오늘 업무 일정',$day))===['work'],'agenda by date');
 kb_test(count(array_unique(array_column(array_slice(rag_rank($documents,'모바일',$day),0,4),'source')))===4,'four sources represented');
 kb_test(!rag_allowed($documents['news'],['news'=>false]+RAG_DEFAULT,$day)
-    && !rag_allowed(['date'=>'2026-12-01']+$documents['news'],RAG_DEFAULT,$day)
-    && rag_allowed(['date'=>'2026-12-02']+$documents['news'],RAG_DEFAULT,$day),'source choice and inclusive news period');
+    && rag_allowed(['date'=>'2026-11-01']+$documents['news'],RAG_DEFAULT,$day)
+    && !rag_allowed(['date'=>'2026-12-01']+$documents['news'],['news'=>30]+RAG_DEFAULT,$day)
+    && rag_allowed(['date'=>'2026-12-02']+$documents['news'],['news'=>30]+RAG_DEFAULT,$day),'full news archive and optional shorter search');
 kb_test(rag_allowed($documents['undated'],RAG_DEFAULT,$day) && !rag_allowed($documents['undated'],['todos'=>7]+RAG_DEFAULT,$day),'undated tasks only in full range');
 foreach (['private','personal','chat','memory'] as $source)
     kb_test(!rag_allowed(compact('source'),RAG_DEFAULT,$day),'excluded '.$source);

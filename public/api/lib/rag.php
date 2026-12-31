@@ -4,8 +4,9 @@ require_once __DIR__.'/archive.php';
 
 // Days ending today for summaries and notes. Work and task windows include future dates.
 const RAG_WORK_RADIUS = 90;
-const RAG_DAYS = ['news'=>[7,14,30],'notes'=>[7,30,90,180,365],'todos'=>[0,7,30,90],'work'=>[7,30,90]];
-const RAG_DEFAULT = ['news'=>30,'notes'=>365,'todos'=>0,'work'=>30,'limit'=>10,'agent'=>true,'morning'=>false];
+// Zero uses the entire available source. archive_read() already enforces calendar-month expiry.
+const RAG_DAYS = ['news'=>[0,7,14,30],'notes'=>[7,30,90,180,365],'todos'=>[0,7,30,90],'work'=>[7,30,90]];
+const RAG_DEFAULT = ['news'=>0,'notes'=>365,'todos'=>0,'work'=>30,'limit'=>10,'agent'=>true,'morning'=>false];
 
 function rag_settings(): array
 {

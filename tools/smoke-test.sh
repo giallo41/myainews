@@ -276,9 +276,12 @@ check rag-calendar knowledge.php '업무 일정 테스트' -d '{"action":"search
 [[ "$result" != *'PRIVATE-CANARY'* ]]
 php -r '
 require "public/api/_bootstrap.php";
-$news=["kind"=>"news","title"=>"점검 업무 테스트","date"=>date("Y-m-d"),"saved"=>time(),
+$news=["kind"=>"news","title"=>"점검 업무 테스트","date"=>date("Y-m-d",strtotime("-60 days")),"saved"=>strtotime("-60 days"),
 "url"=>"https://example.org/test","keywords"=>["점검"],"summary"=>["korean"=>"점검 뉴스","english"=>"Check","actions"=>["테스트"],"implications"=>["제안"]]];
-store_write("link-archive",["demo"=>$news,"expired"=>["saved"=>time()-31*86400]+$news]);'
+store_write("link-archive",["demo"=>$news,"expired"=>["saved"=>strtotime("-100 days"),"date"=>date("Y-m-d",strtotime("-100 days"))]+$news]);'
+check archive-retained 'archive.php?id=demo' '점검 뉴스'
+check archive-expired 'archive.php?id=expired' '점검 업무 테스트'
+[[ "$result" != *'"summary"'* ]]
 check rag-news knowledge.php '"total":1' -d '{"action":"search","filter":"news","rag":true}'
 kb=$(printf '%s' "$result" | php -r '$row=json_decode(stream_get_contents(STDIN),true)["rows"][0];echo json_encode([array_intersect_key($row,array_flip(["id","revision","offset"]))]);')
 run="{\"action\":\"run\",\"mode\":\"ask\",\"rag\":true,\"question\":\"점검\",\"provider\":\"openai\",\"model\":\"gpt-test\",\"knowledge\":$kb}"
@@ -290,6 +293,9 @@ check rag-allow knowledge.php '"ok":true' -d '{"action":"block","id":"a-demo","b
 check rag-disable-news knowledge.php '"news":false' -d '{"action":"rag","settings":{"agent":true,"morning":true,"limit":5,"news":false,"work":30,"notes":90,"todos":0}}'
 check rag-stale agent.php '제외' -d "$run"
 check rag-enable-news knowledge.php '"news":30' -d '{"action":"rag","settings":{"agent":true,"morning":true,"limit":5,"news":30,"work":30,"notes":90,"todos":0}}'
+check rag-short-news knowledge.php '"total":0' -d '{"action":"search","filter":"news","rag":true}'
+check rag-full-news knowledge.php '"news":0' -d '{"action":"rag","settings":{"agent":true,"morning":true,"limit":5,"news":0,"work":30,"notes":90,"todos":0}}'
+check rag-retained-news knowledge.php '"total":1' -d '{"action":"search","filter":"news","rag":true}'
 check morning-enable morning.php '"status":' -d '{"action":"configure","enabled":true}'
 if [[ "$result" == *'"early"'* ]]; then
   check morning-manual morning.php '아침 테스트' -d '{"action":"refresh"}'
