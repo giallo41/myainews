@@ -263,7 +263,7 @@ async function detail(id) {
       target.append(
         node(
           "p",
-          "30일 보관 기간이 지나 요약이 삭제되었습니다. 원문을 다시 요약할 수 있습니다.",
+          "보관 기간이 지나 요약이 삭제되었습니다. 원문을 다시 요약할 수 있습니다.",
         ),
       );
     const again = button("다시 요약하기", "tag", () => {

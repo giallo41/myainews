@@ -15,12 +15,23 @@ actions: 실무 적용점을 한국어 문자열 배열로 작성. 제안과 확
 keywords: 제목이나 본문에서 그대로 인용한 구체적인 핵심 용어 3~8개를 문자열 배열로 제공. 포괄적인 AI, 뉴스 등의 단어는 피하세요.
 TXT;
 
+function archive_summary_expires(array $row): int
+{
+    if (($row['kind'] ?? '') !== 'news') return $row['saved'] + 30 * 86400;
+
+    // Clamp the original KST day to the last day of the target month, preserving the time.
+    $saved = (new DateTimeImmutable())->setTimestamp($row['saved']);
+    $month = $saved->modify('first day of +3 months');
+    $day = min((int)$saved->format('j'), (int)$month->format('t'));
+    return $month->setDate((int)$month->format('Y'), (int)$month->format('n'), $day)->getTimestamp();
+}
+
 function archive_prune(array $records, int $now): array
 {
     foreach ($records as $id => $row) {
         if (strtotime('+2 years', $row['saved']) <= $now) {
             unset($records[$id]);
-        } elseif ($row['saved'] + 30 * 86400 <= $now) {
+        } elseif (isset($row['summary']) && archive_summary_expires($row) <= $now) {
             unset($records[$id]['summary']);
         }
     }

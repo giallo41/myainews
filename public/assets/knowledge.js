@@ -472,7 +472,7 @@ const knowledge = (() => {
       const data = await request("rag");
       if (version !== settingsVersion) return;
       const help = {
-        news: "저장일 기준 · 요약은 30일간 보관",
+        news: "저장일 기준 · 요약은 3개월간 보관",
         notes: "Notion 동기화 기준 · 오늘 포함",
         todos: "마감일 기준 · 기한 미정은 전체에 포함",
         work: "업무 일정만 · 한국 시간 기준",
@@ -492,7 +492,8 @@ const knowledge = (() => {
         select.setAttribute("aria-label", sources[id] + " 검색 기간");
         for (const days of periods) {
           const name = ["todos", "work"].includes(id) ? "전후 " : "최근 ";
-          select.add(new Option(days ? name + days + "일" : "전체", String(days)));
+          const full = id === "news" ? "최근 3개월" : "전체";
+          select.add(new Option(days ? name + days + "일" : full, String(days)));
         }
         if (check.checked) select.value = String(data.settings[id]);
         select.disabled = !check.checked;
