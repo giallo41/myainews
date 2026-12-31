@@ -62,6 +62,20 @@ if (PHP_SAPI !== 'cli' && !str_starts_with($_SERVER['SCRIPT_NAME'], '/staging/ap
     fail('Wrong staging path', 404);
 }
 header('X-Robots-Tag: noindex, nofollow');""")
+# Populate the demo search once, including when an earlier preview has saved data.
+replace("api/knowledge.php", "require __DIR__.'/lib/knowledge_search.php';", """require __DIR__.'/lib/knowledge_search.php';
+if (!store_exists('stage-rag-ready')) {
+    store_update('stage-rag-ready',function($ready) {
+        if ($ready) return $ready;
+        kb_tasks(todo_call('offline','GET'));
+        rag_sync_work();
+        $next = '';
+        do { $next = kb_sync_notes($next)['next']; } while ($next);
+        return true;
+    });
+}""")
+replace("api/lib/rag.php", "'url'=>$item['url']", "'url'=>'#knowledge/'.$key")
+replace("api/lib/agent_sources.php", "'url'=>'https://ast-plan.teia.kr/'", "'url'=>'#knowledge/'.($event['key'] ?? '')")
 replace("assets/notes.js", 'return "https://www.notion.so/" + page.replaceAll("-", "");',
         'return "api/sample.php?id=" + encodeURIComponent(page);')
 replace("assets/chat.js", '"dashboard.chat.model."', '"stage.dashboard.chat.model."')

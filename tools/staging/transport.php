@@ -7,6 +7,28 @@ function staging_init(): void
 {
     if (!store_exists('staging-ready')) staging_seed();
     staging_morning();
+    if (!store_exists('stage-rag-seed')) {
+        store_update('stage-rag-seed',function($ready) {
+            if ($ready) return $ready;
+            if (!store_exists('rag-settings')) store_write('rag-settings',['morning'=>true]);
+            store_update('link-archive',function($rows) {
+                $id = hash('sha256','rag-demo-news');
+                $rows[$id] = [
+                    'id'=>$id,'url'=>'https://example.org/mobile-review','kind'=>'news',
+                    'title'=>'[예시] 모바일 화면 개선을 위한 사용자 테스트',
+                    'date'=>date('Y-m-d'),'saved'=>time(),'keywords'=>['모바일','화면','사용자'],
+                    'mentions'=>['모바일'=>2,'화면'=>2,'사용자'=>1],
+                    'summary'=>['model'=>'STAGING','scope'=>'모의 데이터',
+                        'korean'=>'사용자 의견으로 모바일 화면의 탐색 단계를 줄이는 제품 검토 사례입니다.',
+                        'english'=>'An example of improving mobile navigation with user feedback.',
+                        'implications'=>['화면 개선에 앞서 사용자가 이탈하는 단계를 확인합니다.'],
+                        'actions'=>['제품 검토 회의에서 변경 전후 화면과 탐색 단계를 비교합니다.']],
+                ];
+                return $rows;
+            });
+            return true;
+        });
+    }
 }
 
 function staging_seed(): void
@@ -113,6 +135,12 @@ function staging_reply(array $request): string
         $summary = $focus ? '오늘은 ‘'.$focus[0]['title'].'’부터 시작하세요.' : '오늘의 업무 일정과 최근 노트를 확인하세요.';
         if (in_array('모바일 화면 비교 자료 준비',array_column($focus,'title'),true))
             $summary .= ' 제품 검토 회의 전에는 모바일 화면 비교 자료를 준비하세요.';
+        foreach ($records as $source=>[$kind,$title,$body]) {
+            if ($kind==='뉴스 요약') {
+                $follow = ['source'=>$source,'text'=>'제품 검토 회의 전, 모바일 화면 개선 사례와 사용자 의견을 비교하세요.'];
+                break;
+            }
+        }
         return json_encode(compact('summary','focus','follow'));
     }
     $id = array_key_first($records);
@@ -189,6 +217,7 @@ function dashboard_fetch(string $url): string
         $ics .= "BEGIN:VEVENT\r\nUID:$day\r\nDTSTART:".$day."T$time\r\nDURATION:PT30M\r\nSUMMARY:$title\r\nEND:VEVENT\r\n";
     }
     if (!$personal) {
+        $ics .= "BEGIN:VEVENT\r\nUID:mobile\r\nDTSTART:".date('Ymd',strtotime('-3 days'))."T110000\r\nDURATION:PT30M\r\nSUMMARY:모바일 화면 개선 회의\r\nEND:VEVENT\r\n";
         $ics .= "BEGIN:VEVENT\r\nUID:review\r\nDTSTART:".date('Ymd')."T150000\r\nDURATION:PT30M\r\nSUMMARY:개발팀 진행 상황 공유\r\nEND:VEVENT\r\n";
     }
     return $ics."END:VCALENDAR\r\n";
