@@ -6,23 +6,30 @@ require_once __DIR__.'/morning_notes.php';
 function morning_open_tasks(array $blocked): array
 {
     $tasks = todo_call(store_read('ast-todo-token',[])['token'] ?? '', 'GET');
-    return array_filter($tasks,fn($t)=>empty($t['done']) && !isset($blocked['t-'.$t['id']]));
+    $tasks = array_filter($tasks,fn($t)=>empty($t['done']) && !isset($blocked['t-'.$t['id']]));
+    $rank = fn($t)=>[($t['due_date'] ?? '') ?: '9999', $t['due_time'] ?? '24:00', -($t['priority'] ?? 0)];
+    usort($tasks,fn($a,$b)=>$rank($a)<=>$rank($b));
+    return $tasks;
 }
 
-function morning_counts(array $openTasks, DateTimeImmutable $day): array
+function morning_task_status(array $openTasks, DateTimeImmutable $day): array
 {
     $today = $day->format('Y-m-d');
     $monday = $day->modify('monday this week')->format('Y-m-d');
     $sunday = $day->modify('sunday this week')->format('Y-m-d');
-    $counts = ['late'=>0,'today'=>0,'week'=>0];
+    $overdue = [];
+    $counts = ['today'=>0,'week'=>0];
     foreach ($openTasks as $task) {
         $due = $task['due_date'] ?? '';
         if ($due === '') continue;
-        if ($due < $today) $counts['late']++;
+        if ($due < $today) {
+            $overdue[] = ['due'=>$due,'title'=>text_cut($task['title'],200)];
+        }
         if ($due === $today) $counts['today']++;
         if ($monday <= $due && $due <= $sunday) $counts['week']++;
     }
-    return $counts;
+    $counts = ['late'=>count($overdue)] + $counts;
+    return compact('counts','overdue');
 }
 
 // Keep automatic reads independent of the selections being reviewed in AI Agent.
@@ -32,12 +39,10 @@ function morning_sources(DateTimeImmutable $day, array $notes): array
     $blocked = store_read('knowledge',[])['blocked'] ?? [];
     $warnings = $rows = $events = $calendar = [];
     $rag = rag_settings();
-    $counts = null;
+    $counts = $overdue = null;
     try {
         $tasks = morning_open_tasks($blocked);
-        $counts = morning_counts($tasks,$day);
-        $rank = fn($t)=>[$t['due_date'] ?? '9999', $t['due_time'] ?? '24:00', -($t['priority'] ?? 0)];
-        usort($tasks,fn($a,$b)=>$rank($a)<=>$rank($b));
+        ['counts'=>$counts,'overdue'=>$overdue] = morning_task_status($tasks,$day);
         if (count($tasks)>60) $warnings[] = '마감순으로 할 일 60건만 분석했습니다.';
         $tasks = array_slice($tasks,0,60);
         foreach (agent_tasks($tasks) as $i=>$row) {
@@ -86,7 +91,7 @@ function morning_sources(DateTimeImmutable $day, array $notes): array
     }
     $refs = [];
     foreach ($rows as $row) $refs['S'.(count($refs)+1)] = $row;
-    return compact('refs','events','counts','warnings','noteInfo','related')+['ragSettings'=>$rag];
+    return compact('refs','events','counts','overdue','warnings','noteInfo','related')+['ragSettings'=>$rag];
 }
 
 function morning_turn(array $data, string $model, string $text, string $date): array

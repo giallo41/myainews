@@ -32,8 +32,8 @@
     <script src="assets/agent.js?v=28" defer></script>
     <link rel="stylesheet" href="assets/knowledge.css?v=28">
     <script src="assets/knowledge.js?v=29" defer></script>
-    <link rel="stylesheet" href="assets/morning.css?v=5">
-    <script src="assets/morning.js?v=7" defer></script>
+    <link rel="stylesheet" href="assets/morning.css?v=6">
+    <script src="assets/morning.js?v=8" defer></script>
     <script src="assets/desk.js?v=18" defer></script>
   </head>
   <body>
@@ -290,6 +290,11 @@
                     <a href="#todo">To-do 전체 →</a>
                   </div>
                   <div id="morning-counts"></div>
+                  <div id="morning-overdue" hidden>
+                    <h3 id="morning-overdue-title">기한이 지난 할 일</h3>
+                    <ul id="morning-overdue-list" aria-labelledby="morning-overdue-title"></ul>
+                    <button type="button" id="morning-overdue-more" aria-controls="morning-overdue-list" aria-expanded="false" hidden>더 보기</button>
+                  </div>
                   <h3>오늘의 업무 일정</h3>
                   <div id="morning-events"></div>
                 </div>
