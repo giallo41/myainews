@@ -124,6 +124,9 @@ function kb_search(array $input): array
     }
     unset($row);
     $result = compact('counts','rows','total','expanded');
+    if ($rag && $settings['notes']!==false) {
+        $result['notesPending'] = !store_exists('knowledge-notes');
+    }
     if (!$auto) {
         $result['pending'] = kb_pending($history);
         $result['provider'] = settings_get()['provider'];

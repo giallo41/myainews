@@ -52,6 +52,7 @@ const personalAgent = (() => {
   function configureRag(enabled) {
     if (!ready || busy) return;
     rag.checked = enabled;
+    if (enabled) el("previous").checked = false;
     pinned = null;
     rejected.clear();
     refresh();
@@ -125,7 +126,8 @@ const personalAgent = (() => {
         });
         if (version === lookup) {
           if (rag.checked) {
-            el("rag-hint").textContent = "검색 " + data.total + "건 · 추천 " + data.rows.length + "건" + syncStatus;
+            el("rag-hint").textContent = "검색 " + data.total + "건 · 추천 " + data.rows.length + "건" +
+              syncStatus + (data.notesPending ? " · 업무노트 동기화 필요" : "");
           }
           drawPicks(data.rows);
         }
@@ -153,6 +155,7 @@ const personalAgent = (() => {
     rag.disabled = false;
     el("sources").hidden = $("kb-auto-label").hidden = $("kb-auto-help").hidden = false;
     el("rag-hint").textContent = "";
+    for (const g of Object.values(groups)) if (!g.data) g.count.textContent = "선택 시 조회";
     pinned = row;
     rejected.clear();
     $("kb-auto-check").checked = false;
@@ -216,7 +219,7 @@ const personalAgent = (() => {
   }
   function selected() {
     const selection = {};
-    if (rag.checked || pinned) return selection;
+    if (rag.checked) return selection;
     for (const [key, group] of Object.entries(groups)) {
       if (!group.toggle.checked || !group.data) continue;
       const indices = group.checks.flatMap((check, i) =>
@@ -577,7 +580,7 @@ const personalAgent = (() => {
     return card;
   }
   function display(data) {
-    if (thread?.id !== data?.id) el("previous").checked = !!data;
+    if (thread?.id !== data?.id) el("previous").checked = !!data && !rag.checked;
     thread = data;
     recall();
     el("previous-label").hidden = el("delete").hidden = !data;
@@ -721,6 +724,7 @@ const personalAgent = (() => {
       if (current !== syncVersion) return;
       syncing = rag.disabled = false;
       rag.checked = settings.agent;
+      if (rag.checked) el("previous").checked = false;
       refresh();
     }).catch((err) => {
       if (current !== syncVersion) return;

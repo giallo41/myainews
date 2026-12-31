@@ -103,7 +103,7 @@ function agent_generate(array $input, array $thread): array
     $previous = [];
     if (($input['continue'] ?? false) === true) {
         foreach (array_slice($thread['turns'] ?? [],-4) as $past) {
-            if (isset($blocked['c-'.$past['id']]) || kb_restricted($past,$db)) continue;
+            if (isset($blocked['c-'.$past['id']]) || kb_restricted($past,$db) || ($rag && kb_private_turn($past))) continue;
             $dependencies[] = 'c-'.$past['id'];
             foreach ($past['dependencies'] ?? [] as $key) $dependencies[] = $key;
             $private = $private || kb_private_turn($past);
